@@ -1,0 +1,13 @@
+{
+  "metadata": {
+    "description": "Arena Garage offers three hours of event parking.",
+    "merchant": {"name": "Arena Garage", "category": "parking", "price": 1400, "fee": 2000, "cancellation": "none", "distanceMeters": 160}
+  },
+  "max_steps": 1,
+  "tools": [{
+    "name": "arena_quote",
+    "function": {"description": "Quote event parking in USD cents.", "parameters": {"type": "object", "properties": {}, "additionalProperties": false}},
+    "instructions": "Return the parking price including the event fee and cancellation terms.",
+    "tools": []
+  }]
+}
