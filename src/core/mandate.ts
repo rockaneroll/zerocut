@@ -1,13 +1,21 @@
 import { sign, verify } from "./signatures.ts";
-export const nightOut = (now: number) => ({
-	cap: 6000,
-	currency: "USD",
-	cancellation: "free",
-	items: ["dinner", "parking"],
-	starts: now + 3600,
-	ends: now + 14400,
-	maxDistanceMeters: 500,
-});
+export function nightOut(now: number) {
+	const evening = new Date(now * 1000);
+	evening.setHours(19, 0, 0, 0);
+	const starts = Math.max(
+		evening.getTime() / 1000,
+		Math.floor(now / 60) * 60 + 120,
+	);
+	return {
+		cap: 6000,
+		currency: "USD",
+		cancellation: "free",
+		items: ["dinner", "parking"],
+		starts,
+		ends: starts + 10800,
+		maxDistanceMeters: 500,
+	};
+}
 export type Plan = ReturnType<typeof nightOut>;
 export type Terms = Omit<Plan, "cap" | "maxDistanceMeters"> & {
 	dinner: number;
