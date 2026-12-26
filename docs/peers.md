@@ -15,3 +15,11 @@ frame.contentWindow.postMessage({ id: "trial_1", name: manifest.webmcp.name, inp
 ```
 
 The reply includes the matching ID and a fresh simulation result with total cents, selected node, conflict and verification status. It cannot access the user's current selection, key or payment credentials.
+
+## Host a merchant kit
+
+Place the six files together at the site root. Load `webmcp.js` on the merchant page with `<script src="./webmcp.js" defer></script>`. The concierge reads only JSON. Hosts that ignore `_headers` must set `Access-Control-Allow-Origin: *` on the public JSON and serve it as `application/json`.
+
+The [local walkthrough](../README.md) uses separate ports on the same loopback address. The merchant URL ends in the network name, such as `/shop_oak_pine`. It identifies the network in the manifest. The browser requests the documents at the origin root.
+
+For a different merchant site, update the origin in `allowed_peers` and the matching network URL in `links.json` before building. The browser rejects unapproved URLs, public IP literals and local network names. Public HTTPS peers also require browser support for `targetAddressSpace` set to `public`. If the browser cannot enforce that restriction, the connection stops. The local HTTP exception is restricted to explicitly permitted loopback peers called from a loopback page.

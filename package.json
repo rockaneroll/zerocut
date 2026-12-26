@@ -8,13 +8,16 @@
 		"node": "26.15.1"
 	},
 	"scripts": {
-		"check": "npm run typecheck && npm run lint && npm run build && npm run test && npm run validate:manifests",
+		"check": "npm run typecheck && npm run lint && npm run build && npm run test && npm run validate:manifests && npm run hygiene",
 		"typecheck": "tsc --noEmit",
 		"lint": "biome lint --diagnostic-level=warn src tests scripts bin",
 		"build": "node scripts/build.mjs && tsc",
 		"test": "node --test --test-timeout=30000 tests/*.test.mjs",
 		"validate:manifests": "node scripts/validate.mjs",
-		"start": "npm run build && node scripts/server.mjs"
+		"start": "npm run build && node scripts/server.mjs",
+		"peer": "node scripts/peer.mjs",
+		"screenshots": "npm run build && node scripts/screenshots.mjs",
+		"hygiene": "node scripts/hygiene.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.11",
