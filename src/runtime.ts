@@ -5,6 +5,7 @@ import {
 	type Terms,
 	type Violation,
 } from "./core/mandate.ts";
+import { comparison } from "./core/ledger.ts";
 import { session, verifyReceipt } from "./core/settlement.ts";
 import { local, canContact } from "./peer.ts";
 import {
@@ -29,28 +30,72 @@ export type Telemetry =
 			kind: "settled";
 			outcome: Extract<Outcome, { ok: true }>;
 			key: JsonWebKey;
+			bill: Bill;
 	  };
-export async function run(
-	emit: (e: Telemetry) => void | Promise<void> = () => {},
-	peer?: Listing,
-) {
-	const catalog = await discover(local);
-	if (peer) {
-		if (peer.category === "restaurant") catalog.dinner = structuredClone(peer);
-		else catalog.lots.splice(1, 1, structuredClone(peer));
-	}
-	const { dinner, lots } = catalog;
-	await emit({ kind: "discovery", catalog: structuredClone(catalog) });
+export type Controls = {
+	cap: number;
+	cancellation: string;
+	maxDistanceMeters: number;
+};
+const defaults = { cap: 6000, cancellation: "free", maxDistanceMeters: 500 };
+export async function authorize(controls: Controls = defaults, peer?: Listing) {
 	const s = await session();
 	const now = Math.floor(Date.now() / 1000);
-	const plan = nightOut(now);
-	if (peer?.category === "service") plan.items = ["dinner", "service"];
+	const plan = {
+		...nightOut(now),
+		...controls,
+		items: ["dinner", peer?.category === "parking" ? "parking" : "service"],
+	};
 	const mandate = await s.compile(plan);
 	if (!(await verifyMandate(s.holder, mandate)))
 		throw Error("Unverified mandate");
+	return { s, plan, mandate };
+}
+export type Authorization = Awaited<ReturnType<typeof authorize>>;
+function candidates(catalog: Catalog, controls: Controls, peer?: Listing) {
+	const { first, prepaid, standard } = catalog;
+	const dinner = peer?.category === "restaurant" ? peer : catalog.dinner;
+	const alternative =
+		peer && peer.category !== "restaurant"
+			? peer
+			: controls.cancellation === "optional"
+				? prepaid
+				: standard;
+	return { dinner, first, alternative };
+}
+function ledger(dinner: Listing, node: Listing, fee: number) {
+	return {
+		...comparison(dinner.price, node.price, fee),
+		restaurant: dinner.name,
+		merchant: node.name,
+		distance: node.distanceMeters,
+		category: node.category,
+		cancellation: node.cancellation,
+	};
+}
+export type Bill = ReturnType<typeof ledger>;
+export async function previewBill(controls: Controls, peer?: Listing) {
+	const { dinner, first, alternative } = candidates(
+		await discover(local),
+		controls,
+		peer,
+	);
+	return ledger(dinner, alternative, first.fee);
+}
+export class Declined extends Error {}
+export async function run(
+	emit: (e: Telemetry) => void | Promise<void> = () => {},
+	peer?: Listing,
+	prepared?: Authorization,
+) {
+	const catalog = await discover(local);
+	const { s, plan, mandate } = prepared ?? (await authorize(defaults, peer));
+	const now = Math.floor(Date.now() / 1000);
+	const { dinner, first, alternative } = candidates(catalog, plan, peer);
+	await emit({ kind: "discovery", catalog: structuredClone(catalog) });
 	await emit({ kind: "mandate", mandate: structuredClone(mandate) });
 	let conflict: Conflict = { decision: "NONE", violations: [] };
-	for (const node of lots) {
+	for (const node of [first, alternative]) {
 		if (conflict.violations.length)
 			await emit({ kind: "reroute", node: structuredClone(node) });
 		const fee = dinner.fee + node.fee;
@@ -63,11 +108,13 @@ export async function run(
 			restaurant: dinner.id,
 			node: node.id,
 			dinner: dinner.price,
-			parking: node.price,
+			...(node.category === "parking"
+				? { parking: node.price }
+				: { service: node.price }),
 			fee,
 			total: dinner.price + node.price + fee,
 			cancellation: dinner.cancellation === "free" ? node.cancellation : "none",
-			distanceMeters: node.distanceMeters,
+			distanceMeters: Math.max(dinner.distanceMeters, node.distanceMeters),
 			validFrom: now,
 			validUntil: now + 60,
 		};
@@ -99,18 +146,19 @@ export async function run(
 				throw Error("Invalid receipt");
 		await emit({
 			kind: "settled",
+			bill: ledger(dinner, node, first.fee),
 			outcome: structuredClone(outcome),
 			key: await crypto.subtle.exportKey("jwk", s.node),
 		});
 		return { total: outcome.total, verified: true, conflict, node: node.id };
 	}
-	throw Error("No compliant parking offer");
+	throw new Declined("No compliant offer");
 }
 
 export const registeredTool = {
 	name: "zerocut_night_out",
 	description:
-		"Simulate a three-hour dinner and parking request under $60 with free cancellation. No real charges.",
+		"Simulate a three-hour dinner and print workshop request under $60 with free cancellation. No real charges.",
 	inputSchema: parameters,
 	annotations: { readOnlyHint: true },
 	async execute(input: Record<string, unknown>) {

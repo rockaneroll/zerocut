@@ -962,3 +962,71 @@ pre {
 #useKit:disabled {
 	opacity: 0.45;
 }
+#controls {
+	gap: 20px;
+	flex-wrap: wrap;
+	align-items: end;
+}
+#controls label {
+	min-width: 130px;
+}
+.cards article {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.cards dl {
+	gap: 8px;
+}
+.cards dl small {
+	display: block;
+	letter-spacing: 0;
+	text-transform: none;
+}
+@media (max-width: 540px) {
+	#controls {
+		gap: 8px;
+	}
+	#controls label {
+		min-width: 0;
+		flex: auto;
+		font-size: 11px;
+	}
+	#controls select {
+		font-size: 12px;
+		padding: 8px 2px;
+	}
+	.merchant dt,
+	.merchant dd {
+		grid-column: 1 / -1;
+		text-align: left;
+	}
+}
+.protocol,
+.comparison,
+.inspector,
+.inspector button,
+.inspector button span {
+	min-width: 0;
+}
+.inspector button span,
+#startup,
+#progress {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.inspector button b {
+	white-space: nowrap;
+}
+@media (max-width: 540px) {
+	#controls {
+		gap: 8px;
+		display: grid;
+		grid-template-columns: 1fr 1.15fr 1fr;
+	}
+	#controls label {
+		margin: 10px 0;
+	}
+	.copy {
+		padding-bottom: 12px;
+	}
+}

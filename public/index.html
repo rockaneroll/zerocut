@@ -37,11 +37,15 @@
 <main class="wrap">
 <section id="demo">
 <div class="hero">
-<div class="map" aria-label="Illustrated route from Ember Kitchen to two parking options" role="img"></div>
 <div class="copy">
-<div class="eyebrow"><svg><use href="#moon"/></svg>Tonight’s night out</div>
-<h1>Dinner &amp; nearby parking</h1>
-<div class="limits"><span><svg><use href="#clock"/></svg>3 hours</span><span><svg><use href="#wallet"/></svg>Under $60</span><span><svg><use href="#shield"/></svg>Free cancellation</span></div>
+<div class="eyebrow">Tonight’s night out · 3 hours</div>
+<h1>Dinner &amp; a print workshop</h1>
+<p id="intro">Compare the same order on two routes. All prices are illustrative.</p>
+<div class="limits" id="controls">
+<label>Spending limit<select id="cap"><option value="4500">Under $45</option><option value="6000" selected>Under $60</option><option value="8000">Under $80</option></select></label>
+<label>Free cancellation<select id="cancel"><option value="free">Required</option><option value="optional">Optional</option></select></label>
+<label>Max walk<select id="distance"><option value="250">250 m</option><option value="500" selected>500 m</option><option value="1000">1,000 m</option></select></label>
+</div>
 <div class="actions"><button class="primary" id="run" disabled><svg><use href="#play"/></svg><span>Run demo</span></button><span id="startup" role="status">Loading site data…</span></div>
 </div>
 </div>
@@ -51,18 +55,11 @@
 <section class="comparison">
 <div class="sectionTitle"><h2><svg><use href="#chart"/></svg>Cost comparison</h2><small id="phase">Preview · USD</small></div>
 <div class="cards">
-<article id="legacy"><h3><svg><use href="#legacyIcon"/></svg>Legacy platform</h3>
-<strong class="amount">$72.00</strong>
-<dl><dt>Dinner</dt><dd>$38.00</dd><dt>Parking</dt><dd>$14.00</dd><dt class="red">Event surge</dt><dd class="red">+$20.00</dd></dl>
-<dl class="merchant"><dt>Commission</dt><dd class="red">28%</dd><dt>Merchant keeps</dt><dd>$37.44</dd></dl>
-</article>
-<article id="direct"><h3><svg><use href="#mark"/></svg>ZeroCut</h3>
-<strong class="amount">$52.00</strong>
-<dl><dt>Dinner</dt><dd>$38.00</dd><dt>Parking</dt><dd>$14.00</dd><dt class="green">Event surge</dt><dd class="green">$0.00</dd></dl>
-<dl class="merchant"><dt>Commission</dt><dd class="green">0%</dd><dt>Merchant keeps</dt><dd>$52.00</dd></dl>
-</article>
+<article id="legacy"><h3>Legacy Aggregator</h3></article>
+<article id="direct"><h3>ZeroCut Direct</h3></article>
 </div>
-<div id="progress" role="status" hidden></div><div class="benefit"><span>You save <b>$20.00</b></span><span>Merchants keep <b>$14.56 more</b></span></div>
+<div id="progress" role="status" hidden></div>
+<div class="benefit" hidden><span>You save <b></b></span><span>Merchants keep <b></b></span></div>
 </section>
 <section class="protocol">
 <div class="sectionTitle"><h2><svg><use href="#pulse"/></svg>Protocol inspector</h2><small id="live">Standby</small></div>

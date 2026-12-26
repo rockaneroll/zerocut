@@ -1,7 +1,11 @@
 {
   "metadata": {
-    "description": "Arrange dinner and parking within a signed spending limit.",
-    "nodes": ["ember", "arena", "karpak"]
+    "description": "Arrange dinner and a printmaking workshop within a signed spending limit.",
+    "nodes": [
+      "ember",
+      "arena",
+      "karpak"
+    ]
   },
   "max_steps": 8,
   "tools": [
@@ -9,16 +13,26 @@
       "name": "concierge",
       "function": {
         "description": "Delegate the night out to the route planner.",
-        "parameters": {"type": "object", "properties": {}, "additionalProperties": false}
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
       },
-      "instructions": "Ask the planner to compare dinner and parking offers.",
-      "tools": ["planner"]
+      "instructions": "Ask the planner to compare dinner and workshop offers.",
+      "tools": [
+        "planner"
+      ]
     },
     {
       "name": "planner",
       "function": {
         "description": "Reject conflicts and select a compliant local quote.",
-        "parameters": {"type": "object", "properties": {}, "additionalProperties": false}
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
       },
       "instructions": "Compare signed offers in order and stop on the first verified booking.",
       "tools": []

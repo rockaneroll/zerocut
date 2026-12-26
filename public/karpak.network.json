@@ -1,13 +1,29 @@
 {
   "metadata": {
-    "description": "KarPak Harbor Lot offers three hours of cancellable parking.",
-    "merchant": {"name": "KarPak Harbor Lot", "category": "parking", "price": 1400, "fee": 0, "cancellation": "free", "distanceMeters": 320}
+    "description": "Harbor Press at KarPak Harbor Lot offers a printmaking workshop.",
+    "merchant": {
+      "name": "Harbor Press at KarPak Harbor Lot",
+      "category": "service",
+      "price": 1400,
+      "fee": 0,
+      "cancellation": "free",
+      "distanceMeters": 320
+    }
   },
   "max_steps": 1,
-  "tools": [{
-    "name": "karpak_quote",
-    "function": {"description": "Quote three hours of parking in USD cents.", "parameters": {"type": "object", "properties": {}, "additionalProperties": false}},
-    "instructions": "Return the parking price and cancellation terms.",
-    "tools": []
-  }]
+  "tools": [
+    {
+      "name": "karpak_quote",
+      "function": {
+        "description": "Quote a printmaking workshop in USD cents.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "instructions": "Return the workshop price, applicable fees, distance and cancellation terms.",
+      "tools": []
+    }
+  ]
 }

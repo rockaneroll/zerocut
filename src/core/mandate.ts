@@ -19,7 +19,8 @@ export function nightOut(now: number) {
 export type Plan = ReturnType<typeof nightOut>;
 export type Terms = Omit<Plan, "cap" | "maxDistanceMeters"> & {
 	dinner: number;
-	parking: number;
+	parking?: number;
+	service?: number;
 	fee: number;
 	total: number;
 	restaurant: string;
@@ -47,7 +48,7 @@ export function validPlan(p: Plan, now: number) {
 		p.ends - p.starts === 10800 &&
 		integer(p.maxDistanceMeters) &&
 		p.currency === "USD" &&
-		p.cancellation === "free" &&
+		(p.cancellation === "free" || p.cancellation === "optional") &&
 		(same(p.items, ["dinner", "parking"]) ||
 			same(p.items, ["dinner", "service"]))
 	);
@@ -95,6 +96,8 @@ export async function verifyMandate(holder: CryptoKey, m: Mandate) {
 export type Violation = { rule: string; expected: unknown; observed: unknown };
 export function diff(p: Plan, t: Terms, now: number): Violation[] {
 	const out: Violation[] = [];
+	const service = t?.items?.[1] === "service";
+	const second = (service ? t?.service : t?.parking) ?? 0;
 	const check = (rule: string, expected: unknown, observed: unknown) => {
 		if (!same(expected, observed)) out.push({ rule, expected, observed });
 	};
@@ -103,14 +106,16 @@ export function diff(p: Plan, t: Terms, now: number): Violation[] {
 		!t ||
 		!shape(
 			t,
-			"cancellation currency dinner distanceMeters ends fee items node parking restaurant starts total validFrom validUntil",
+			service
+				? "cancellation currency dinner distanceMeters ends fee items node restaurant service starts total validFrom validUntil"
+				: "cancellation currency dinner distanceMeters ends fee items node parking restaurant starts total validFrom validUntil",
 		) ||
 		!id(t.node) ||
 		!id(t.restaurant) ||
 		t.node === t.restaurant ||
 		![
 			t.dinner,
-			t.parking,
+			second,
 			t.total,
 			t.fee,
 			t.starts,
@@ -120,7 +125,7 @@ export function diff(p: Plan, t: Terms, now: number): Violation[] {
 			t.distanceMeters,
 		].every(integer) ||
 		!t.dinner ||
-		!t.parking ||
+		!second ||
 		!t.total
 	)
 		return [
@@ -132,7 +137,8 @@ export function diff(p: Plan, t: Terms, now: number): Violation[] {
 		];
 	check("CURRENCY", p.currency, t.currency);
 	check("ITEMS", p.items, t.items);
-	check("CANCELLATION", p.cancellation, t.cancellation);
+	if (p.cancellation === "free" || !["free", "none"].includes(t.cancellation))
+		check("CANCELLATION", "free", t.cancellation);
 	check("WINDOW", [p.starts, p.ends], [t.starts, t.ends]);
 	if (now < t.validFrom || now > p.starts)
 		check("WINDOW", [t.validFrom, p.starts], now);
@@ -140,7 +146,7 @@ export function diff(p: Plan, t: Terms, now: number): Violation[] {
 	if (t.distanceMeters > p.maxDistanceMeters)
 		check("DISTANCE", p.maxDistanceMeters, t.distanceMeters);
 	check("SURGE", 0, t.fee);
-	check("PRICE", t.dinner + t.parking + t.fee, t.total);
+	check("PRICE", t.dinner + second + t.fee, t.total);
 	if (t.total >= p.cap) check("BUDGET", "Below " + p.cap, t.total);
 	return out;
 }

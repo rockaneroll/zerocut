@@ -1,13 +1,30 @@
 {
   "metadata": {
-    "description": "Arena Garage offers three hours of event parking.",
-    "merchant": {"name": "Arena Garage", "category": "parking", "price": 1400, "fee": 2000, "cancellation": "none", "distanceMeters": 160}
+    "description": "Central Press offers a printmaking workshop.",
+    "merchant": {
+      "name": "Central Press",
+      "category": "service",
+      "price": 1400,
+      "fee": 2000,
+      "cancellation": "none",
+      "distanceMeters": 160
+    },
+    "prepaid": 1200
   },
   "max_steps": 1,
-  "tools": [{
-    "name": "arena_quote",
-    "function": {"description": "Quote event parking in USD cents.", "parameters": {"type": "object", "properties": {}, "additionalProperties": false}},
-    "instructions": "Return the parking price including the event fee and cancellation terms.",
-    "tools": []
-  }]
+  "tools": [
+    {
+      "name": "arena_quote",
+      "function": {
+        "description": "Quote a printmaking workshop in USD cents.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "instructions": "Return the workshop price, applicable fees, distance and cancellation terms.",
+      "tools": []
+    }
+  ]
 }
