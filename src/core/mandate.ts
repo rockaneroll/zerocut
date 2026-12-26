@@ -1,0 +1,137 @@
+import { sign, verify } from "./signatures.ts";
+export const nightOut = (now: number) => ({
+	cap: 6000,
+	currency: "USD",
+	cancellation: "free",
+	items: ["dinner", "parking"],
+	starts: now + 3600,
+	ends: now + 14400,
+	maxDistanceMeters: 500,
+});
+export type Plan = ReturnType<typeof nightOut>;
+export type Terms = Omit<Plan, "cap" | "maxDistanceMeters"> & {
+	dinner: number;
+	parking: number;
+	fee: number;
+	total: number;
+	restaurant: string;
+	node: string;
+	validFrom: number;
+	validUntil: number;
+	distanceMeters: number;
+};
+const integer = (n: number) => Number.isSafeInteger(n) && n >= 0;
+const same = (a: unknown, b: unknown) =>
+	JSON.stringify(a) === JSON.stringify(b);
+const id = (name: string) =>
+	typeof name === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(name);
+const shape = (obj: object, fields: string) =>
+	Object.keys(obj).sort().join(" ") === fields;
+export function validPlan(p: Plan, now: number) {
+	return (
+		p &&
+		shape(p, "cancellation cap currency ends items maxDistanceMeters starts") &&
+		integer(p.cap) &&
+		p.cap > 0 &&
+		integer(p.starts) &&
+		integer(p.ends) &&
+		p.starts >= now &&
+		p.ends - p.starts === 10800 &&
+		integer(p.maxDistanceMeters) &&
+		p.currency === "USD" &&
+		p.cancellation === "free" &&
+		same(p.items, ["dinner", "parking"])
+	);
+}
+export async function compile(
+	holder: CryptoKey,
+	agent: CryptoKey,
+	plan: Plan,
+	now: number,
+) {
+	const p = structuredClone(plan);
+	if (!integer(now) || !validPlan(p, now))
+		throw Error("Invalid mandate constraints");
+	const claims = {
+		vct: "mandate.checkout.open.1",
+		jti: crypto.randomUUID(),
+		iat: now,
+		exp: Math.min(now + 300, p.starts + 1),
+		cnf: { jwk: await crypto.subtle.exportKey("jwk", agent) },
+		kya: { id: "dowhat", issuer: "local", score: 98 },
+		constraints: [{ type: "urn:zerocut:night-out:1", ...p }] as const,
+	};
+	const signature = await sign(holder, claims, "dc+sd-jwt");
+	return { claims, signature: signature + "~" };
+}
+export type Mandate = Awaited<ReturnType<typeof compile>>;
+export function validIdentity(kya: Mandate["claims"]["kya"]) {
+	return (
+		!!kya &&
+		shape(kya, "id issuer score") &&
+		kya.id === "dowhat" &&
+		kya.issuer === "local" &&
+		integer(kya.score) &&
+		kya.score <= 100
+	);
+}
+export async function verifyMandate(holder: CryptoKey, m: Mandate) {
+	return (
+		typeof m?.signature === "string" &&
+		m.signature.endsWith("~") &&
+		validIdentity(m.claims?.kya) &&
+		(await verify(holder, m.claims, m.signature.slice(0, -1), "dc+sd-jwt"))
+	);
+}
+export type Violation = { rule: string; expected: unknown; observed: unknown };
+export function diff(p: Plan, t: Terms, now: number): Violation[] {
+	const out: Violation[] = [];
+	const check = (rule: string, expected: unknown, observed: unknown) => {
+		if (!same(expected, observed)) out.push({ rule, expected, observed });
+	};
+	if (
+		!integer(now) ||
+		!t ||
+		!shape(
+			t,
+			"cancellation currency dinner distanceMeters ends fee items node parking restaurant starts total validFrom validUntil",
+		) ||
+		!id(t.node) ||
+		!id(t.restaurant) ||
+		t.node === t.restaurant ||
+		![
+			t.dinner,
+			t.parking,
+			t.total,
+			t.fee,
+			t.starts,
+			t.ends,
+			t.validFrom,
+			t.validUntil,
+			t.distanceMeters,
+		].every(integer) ||
+		!t.dinner ||
+		!t.parking ||
+		!t.total
+	)
+		return [
+			{
+				rule: "SCHEMA",
+				expected: "Complete quote in integer cents",
+				observed: "Invalid quote",
+			},
+		];
+	check("CURRENCY", p.currency, t.currency);
+	check("ITEMS", p.items, t.items);
+	check("CANCELLATION", p.cancellation, t.cancellation);
+	check("WINDOW", [p.starts, p.ends], [t.starts, t.ends]);
+	if (now < t.validFrom || now > p.starts)
+		check("WINDOW", [t.validFrom, p.starts], now);
+	if (now >= t.validUntil) check("EXPIRED", "Before " + t.validUntil, now);
+	if (t.distanceMeters > p.maxDistanceMeters)
+		check("DISTANCE", p.maxDistanceMeters, t.distanceMeters);
+	check("SURGE", 0, t.fee);
+	check("PRICE", t.dinner + t.parking + t.fee, t.total);
+	if (t.total >= p.cap) check("BUDGET", "Below " + p.cap, t.total);
+	return out;
+}
