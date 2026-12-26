@@ -10,7 +10,7 @@
 	"scripts": {
 		"check": "npm run typecheck && npm run lint && npm run build && npm run test && npm run validate:manifests",
 		"typecheck": "tsc --noEmit",
-		"lint": "biome lint --diagnostic-level=warn src tests scripts",
+		"lint": "biome lint --diagnostic-level=warn src tests scripts bin",
 		"build": "node scripts/build.mjs && tsc",
 		"test": "node --test --test-timeout=30000 tests/*.test.mjs",
 		"validate:manifests": "node scripts/validate.mjs",
@@ -20,5 +20,8 @@
 		"@biomejs/biome": "2.6.11",
 		"playwright": "1.66.1",
 		"typescript": "6.0.3"
+	},
+	"bin": {
+		"zerocut-init": "bin/zerocut-init.mjs"
 	}
 }
