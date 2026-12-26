@@ -1,3 +1,5 @@
+import { merchantBuilder } from "./merchant.ts";
+merchantBuilder();
 import { run, type Telemetry } from "./runtime.ts";
 import { configure } from "./model.ts";
 

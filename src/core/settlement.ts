@@ -1,3 +1,4 @@
+import { network, requirement } from "./pricing.ts";
 import {
 	compile,
 	diff,
@@ -10,9 +11,6 @@ import {
 import { base64, keys, sign, verify } from "./signatures.ts";
 
 type Leg = "quote" | "booking";
-const network = "eip155:84532";
-const asset = "0x0000000000000000000000000000000000000001";
-const payTo = "0x0000000000000000000000000000000000000002";
 const artifact = {
 	type: "object",
 	properties: { format: { const: "jws" }, signature: { type: "string" } },
@@ -46,15 +44,7 @@ function payment(leg: Leg, mandate: string, t: Terms) {
 		mimeType: "application/json",
 		description: "Simulated " + leg,
 	};
-	const accepted = {
-		scheme: "exact",
-		network,
-		asset,
-		payTo,
-		amount: String(BigInt(centsFor(leg, t)) * 10000n),
-		maxTimeoutSeconds: 60,
-		extra: { simulation: true },
-	};
+	const accepted = requirement(centsFor(leg, t));
 	const claims = {
 		version: 1,
 		resourceUrl: resource.url,

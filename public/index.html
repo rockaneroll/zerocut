@@ -31,7 +31,7 @@
 </svg>
 <header><div class="wrap bar">
 <div class="brand"><svg><use href="#mark"/></svg>ZeroCut</div>
-<nav><button class="active" id="demoTab"><svg><use href="#grid"/></svg>Demo console</button></nav>
+<nav><button class="active" id="demoTab"><svg><use href="#grid"/></svg>Demo console</button><button id="builderTab" aria-label="Merchant Node Builder"><svg><use href="#legacyIcon"/></svg>Merchant builder</button></nav>
 <div class="options"><span class="local"><i></i>Local simulation</span><button id="settings" class="outline"><svg><use href="#keyIcon"/></svg>Model settings<span>BYOK</span></button></div>
 </div></header>
 <main class="wrap">
@@ -69,6 +69,26 @@
 </section>
 </div>
 <section id="explanation" hidden><button id="explain" class="outline">Explain this run</button><span id="destination"></span><p id="modelResult" role="status"></p></section>
+</section>
+<section id="builder" hidden>
+<div class="eyebrow">zerocut-init</div>
+<h1>Merchant Node Builder</h1>
+<p>Publish a read-only quote on your own site. All six files are created in this tab.</p>
+<div class="workspace">
+<article>
+<h2>Business details</h2>
+<label>Business name<input id="business" placeholder="Oak &amp; Pine" maxlength="48"></label>
+<label>Business type<select id="category"><option value="restaurant">Restaurant</option><option value="service">Local service</option><option value="parking">Parking lot</option></select></label>
+<label>Price in USD<input id="price" inputmode="decimal" placeholder="18.50"></label>
+<label>Cancellation<select id="cancellation"><option value="free">Free cancellation</option><option value="none">Non-refundable</option></select></label>
+<p>Choose a file to preview it. Download all six into one folder and load <code>webmcp.js</code> from the page. Pricing is simulated.</p>
+</article>
+<article class="outputs">
+<div class="sectionTitle"><h2>Node files</h2><small id="validity" role="status"></small></div>
+<div id="files"></div>
+<pre id="preview"></pre>
+</article>
+</div>
 </section>
 <footer><span>DoWhat <em>×</em> KarPak</span><span>Simulated settlement · No real charges</span></footer>
 </main>
