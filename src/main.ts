@@ -1,5 +1,13 @@
 import { merchantBuilder } from "./merchant.ts";
-import { run, type Telemetry } from "./runtime.ts";
+import { money, renderBill } from "./receipts.ts";
+import {
+	run,
+	type Telemetry,
+	authorize,
+	type Authorization,
+	previewBill,
+	Declined,
+} from "./runtime.ts";
 import { configure } from "./model.ts";
 
 import type { Listing } from "./discovery.ts";
@@ -21,9 +29,10 @@ const trigger = el("run") as HTMLButtonElement;
 const status = el("startup");
 const detail = el("detail") as HTMLDialogElement;
 const setSummary = configure();
-const money = (cents: number) => "$" + (cents / 100).toFixed(2);
+
 const reasons: Record<string, string> = {
-	SURGE: "event fee",
+	SURGE: "hidden fee",
+	ITEMS: "item category",
 	CANCELLATION: "cancellation policy",
 	BUDGET: "total budget",
 	DISTANCE: "walking distance",
@@ -80,213 +89,255 @@ function report(
 		detail.scrollTop = 0;
 	};
 }
-function comparison(
-	id: string,
-	dinner: number,
-	parking: number,
-	surge: number,
-) {
-	const legacy = id === "legacy";
-	const gross = dinner + parking;
-	const commission = legacy ? Math.round(gross * 0.28) : 0;
-	const card = el(id);
-	required(card.querySelector("strong")).textContent = money(gross + surge);
-	const values = [
-		money(dinner),
-		money(parking),
-		(surge ? "+" : "") + money(surge),
-		legacy ? "28%" : "0%",
-		money(gross - commission),
-	];
-	card.querySelectorAll("dd").forEach((dd, index) => {
-		dd.textContent = values[index] ?? "";
-	});
-	return { total: gross + surge, net: gross - commission };
-}
+const benefit = required(document.querySelector<HTMLElement>(".benefit"));
+const progress = el("progress");
+const controls = ["cap", "cancel", "distance"].map(
+	(id) => el(id) as HTMLSelectElement,
+);
+const values = () => ({
+	cap: Number((el("cap") as HTMLSelectElement).value),
+	cancellation: (el("cancel") as HTMLSelectElement).value,
+	maxDistanceMeters: Number((el("distance") as HTMLSelectElement).value),
+});
+const buttonLabel = required(trigger.querySelector("span"));
+let signed: Authorization | undefined;
+let revision = 0;
+let ready = false;
 function reset() {
 	for (const [id] of rows) report(id, "—", "");
 	required(el("receipt").querySelector("span span")).textContent =
 		"KarPak settlement";
 	el("problem").hidden = true;
+	benefit.hidden = progress.hidden = true;
 	el("live").className = "";
+	el("live").textContent = "Standby";
+	el("phase").textContent = "Preview · USD";
 	setSummary("");
+	renderBill();
 }
-reset();
+function mandateReport(m: Authorization["mandate"]) {
+	const plan = m.claims.constraints[0];
+	report(
+		"identity",
+		m.claims.kya.score + " / 100",
+		"Simulated local identity bound to a temporary public key.",
+		{ ...m.claims.kya, ...m.claims.cnf },
+	);
+	report(
+		"mandate",
+		"Signed",
+		localTime(plan.starts) +
+			" to " +
+			localTime(plan.ends) +
+			". Free cancellation " +
+			(plan.cancellation === "free" ? "required" : "optional") +
+			", up to " +
+			plan.maxDistanceMeters +
+			" m and strictly under " +
+			money(plan.cap) +
+			". Amounts use USD cents.",
+		m,
+	);
+}
+async function update(sign: boolean) {
+	const version = ++revision;
+	reset();
+	signed = undefined;
+	trigger.disabled = true;
+	if (!ready) return;
+	const options = values();
+	status.textContent = sign ? "Signing mandate…" : "No active mandate";
+	try {
+		const [bill, draft] = await Promise.all([
+			previewBill(options, peer),
+			sign ? authorize(options, peer) : undefined,
+		]);
+		if (version !== revision) return;
+		renderBill(bill);
+		if (draft) {
+			signed = draft;
+			mandateReport(draft.mandate);
+			status.textContent = "Mandate signed";
+		}
+	} catch {
+		if (version === revision) status.textContent = "No active mandate";
+	} finally {
+		if (version === revision) trigger.disabled = false;
+	}
+}
 merchantBuilder((next) => {
 	peer = next;
-	reset();
 	el("selected").hidden = !peer;
 	el("selection").textContent = peer
 		? "Selected merchant · " + peer.name + " · " + money(peer.price)
 		: "";
-	el("phase").textContent = "Preview · USD";
-	el("live").textContent = "Standby";
-	status.textContent = "No active mandate";
-	const benefit = required(document.querySelector<HTMLElement>(".benefit"));
-	benefit.hidden = true;
+	required(el("demo").querySelector("h1")).textContent =
+		peer?.category === "parking"
+			? "Dinner & nearby parking"
+			: peer?.category === "service"
+				? "Dinner & a local service"
+				: "Dinner & a print workshop";
+	void update(true);
 });
+for (const control of controls) control.onchange = () => void update(true);
+reset();
 try {
 	const response = await fetch("./status.json", {
 		credentials: "omit",
 		redirect: "error",
 	});
 	if (!response.ok || (await response.json()).name !== "ZeroCut") throw Error();
-	status.textContent = "No active mandate";
-	trigger.disabled = false;
+	ready = true;
+	await update(false);
 } catch {
 	status.setAttribute("role", "alert");
 	status.textContent = "Site data unavailable. Reload to try again.";
 }
-const buttonLabel = required(trigger.querySelector("span"));
+function busy(value: boolean) {
+	for (const input of [
+		trigger,
+		...controls,
+		el("builderTab") as HTMLButtonElement,
+		el("removePeer") as HTMLButtonElement,
+	])
+		input.disabled = value;
+}
 trigger.onclick = async () => {
 	if (trigger.disabled) return;
-	trigger.disabled = true;
-	(el("builderTab") as HTMLButtonElement).disabled = true;
-	(el("removePeer") as HTMLButtonElement).disabled = true;
+	busy(true);
+	const prepared =
+		signed && signed.mandate.claims.exp > Date.now() / 1000 + 10
+			? signed
+			: undefined;
+	signed = undefined;
 	reset();
 	el("phase").textContent = "Comparing · USD";
 	el("live").textContent = "Running";
-	el("live").className = "green";
 	buttonLabel.textContent = "Running…";
-	const preview = el("demo");
-	preview.dataset.step = "discovery";
-	let legacy = { total: 0, net: 0 };
-	let direct = { total: 0, net: 0 };
-	let rejected = false;
-	const benefit = required(document.querySelector<HTMLElement>(".benefit"));
-	benefit.hidden = true;
-	const progress = el("progress");
+	const demo = el("demo");
 	progress.hidden = false;
 	progress.textContent = "Checking the signed spending limit…";
-	let lot = "";
+	let merchant = "";
 	const quotes: unknown[] = [];
 	const event = async (e: Telemetry) => {
-		preview.dataset.step = e.kind;
+		demo.dataset.step = e.kind;
 		switch (e.kind) {
 			case "discovery":
-				status.textContent = "3 merchant nodes found";
+				status.textContent = "Merchants found";
 				break;
-			case "mandate": {
-				const plan = e.mandate.claims.constraints[0];
+			case "mandate":
 				status.textContent = "Mandate signed";
-				report(
-					"identity",
-					e.mandate.claims.kya.score + " / 100",
-					"Simulated local identity score. The mandate binds DoWhat to a temporary public key.",
-					{ ...e.mandate.claims.kya, ...e.mandate.claims.cnf },
-				);
-				report(
-					"mandate",
-					"Signed",
-					localTime(plan.starts) +
-						" to " +
-						localTime(plan.ends) +
-						". Free cancellation and a total strictly under $60. Amounts use USD cents and times use Unix seconds.",
-					e.mandate,
-				);
+				mandateReport(e.mandate);
 				break;
-			}
-			case "quote": {
-				const q = e.quote;
-				lot = e.node.name;
-				progress.textContent = "Checking " + lot + " against the mandate…";
-				el("direct").classList.toggle("warning", q.fee > 0);
-				status.textContent = e.node.name + " · " + money(q.total);
-				if (!quotes.length)
-					legacy = comparison("legacy", q.dinner, q.parking, 2000);
-				direct = comparison("direct", q.dinner, q.parking, q.fee);
+			case "quote":
+				merchant = e.node.name;
+				progress.textContent = "Checking " + merchant + " against the mandate…";
+				status.textContent = merchant + " · " + money(e.quote.total);
 				quotes.push(e.body);
 				report(
 					"frames",
 					"HTTP 402",
-					"Signed quote request. No simulated funds have moved.",
+					"Signed offer. No simulated funds have moved.",
 					quotes,
 				);
 				break;
-			}
-			case "blocked":
-				rejected = true;
-				progress.textContent =
-					lot + " blocked before payment · Review the Conflict Report";
-				status.textContent = "Offer blocked · $0 charged";
+			case "blocked": {
+				const issues = e.conflict.violations
+					.map((v) => reasons[v.rule] ?? v.rule)
+					.join(", ");
+				progress.textContent = merchant + " blocked · " + issues;
+				status.textContent = "Offer blocked";
 				report(
 					"conflict",
 					"Blocked",
-					lot +
-						" was blocked before payment. Check " +
-						e.conflict.violations
-							.map((v) => reasons[v.rule] ?? v.rule)
-							.join(", ") +
-						".",
+					merchant + " was blocked before payment. Check " + issues + ".",
 					e.conflict,
 					"bad",
 				);
 				break;
+			}
 			case "reroute":
 				status.textContent = "Finding an alternative…";
 				progress.textContent = "Rerouting to " + e.node.name;
 				break;
 			case "settled": {
+				const { bill, outcome } = e;
+				const [query, booking] = outcome.receipts;
+				if (
+					!query ||
+					!booking ||
+					bill.direct.total !== outcome.total ||
+					query.claims.cents + booking.claims.cents !== outcome.total
+				)
+					throw Error("Inconsistent settlement");
+				renderBill(bill);
 				benefit.hidden = false;
 				progress.hidden = true;
+				const credit = money(query.claims.cents);
 				required(el("receipt").querySelector("span span")).textContent =
-					lot + " · $0.01 credited";
-				const saved = money(legacy.total - e.outcome.total);
-				const kept = money(direct.net - legacy.net);
-				const totals = el("demo").querySelectorAll(".benefit b");
+					merchant + " · " + credit + " credited";
+				const saved = money(bill.legacy.total - outcome.total);
+				const kept = money(bill.direct.net - bill.legacy.net);
+				const totals = benefit.querySelectorAll("b");
 				required(totals[0]).textContent = saved;
 				required(totals[1]).textContent = kept + " more";
 				report(
 					"frames",
 					"Settled",
-					"The $0.01 query is credited toward the booking. Each leg has three headers.",
-					{ challenges: quotes, frames: e.outcome.frames },
+					"The " +
+						credit +
+						" query counts toward the booking. Each leg has three headers.",
+					{ challenges: quotes, frames: outcome.frames },
 				);
 				report(
 					"receipt",
 					"Verified",
-					"Both ES256 signatures verified against the session key. This simulation makes no real charges.",
-					{ receipts: e.outcome.receipts, publicKey: e.key },
+					"Both ES256 signatures verified. No real charges.",
+					{
+						total: outcome.total,
+						receipts: outcome.receipts,
+						publicKey: e.key,
+					},
 				);
-				if (!rejected)
-					report("conflict", "Clear", "No conflicts found.", {
-						violations: [],
-					});
 				el("phase").textContent = "Final · USD";
 				el("live").textContent = "Complete";
 				status.textContent = "Receipt verified";
 				setSummary(
-					"Legacy total " +
-						money(legacy.total) +
-						" includes a $20 event fee. Direct total " +
-						money(e.outcome.total) +
-						". Merchant commission falls from 28% to zero. Consumer savings " +
+					"The same basket costs " +
+						money(bill.legacy.total) +
+						" with a " +
+						money(bill.legacy.fee) +
+						" platform fee and " +
+						money(outcome.total) +
+						" direct. The customer saves " +
 						saved +
 						". Merchants keep " +
 						kept +
-						" more.",
+						" more by avoiding " +
+						bill.legacy.rate +
+						"% commission.",
 				);
 				return;
 			}
 		}
 		if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-			await new Promise((r) => setTimeout(r, e.kind === "blocked" ? 950 : 430));
+			await new Promise((r) => setTimeout(r, e.kind === "blocked" ? 900 : 330));
 	};
 	try {
-		await run(event, peer);
-	} catch {
+		await run(event, peer, prepared ?? (await authorize(values(), peer)));
+	} catch (error) {
+		const declined = error instanceof Declined;
+		demo.dataset.step = declined ? "declined" : "error";
 		progress.hidden = true;
 		el("problem").hidden = false;
-		el("problem").textContent =
-			"Unable to verify this run. Check the merchant data and try again.";
+		el("problem").textContent = declined
+			? "No offer meets these limits. $0.00 charged. Adjust the mandate and try again."
+			: "Unable to verify this run. Check merchant data and try again.";
 		status.textContent = "No booking confirmed";
 		el("phase").textContent = "Unconfirmed";
 		el("live").textContent = "Stopped";
-		el("live").className = "red";
 	} finally {
 		buttonLabel.textContent = "Run again";
-		(el("builderTab") as HTMLButtonElement).disabled = false;
-		(el("removePeer") as HTMLButtonElement).disabled = false;
-		trigger.disabled = false;
+		busy(false);
 	}
 };

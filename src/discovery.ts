@@ -40,7 +40,12 @@ type Tool = {
 	tools: string[];
 };
 type Network = {
-	metadata: { description: string; merchant?: Merchant; nodes?: string[] };
+	metadata: {
+		description: string;
+		merchant?: Merchant;
+		prepaid?: number;
+		nodes?: string[];
+	};
 	max_steps: number;
 	tools: Tool[];
 };
@@ -189,7 +194,16 @@ export function validateNetwork(ref: Reference, value: unknown) {
 				new Set(nodes).size === 3,
 		);
 	} else {
-		check(exact(metadata, { description, merchant }) && merchant);
+		const { prepaid } = metadata;
+		if (ref.name === "arena") {
+			check(
+				typeof prepaid === "number" &&
+					money(prepaid) &&
+					prepaid > 0 &&
+					exact(metadata, { description, merchant, prepaid }),
+			);
+		} else check(exact(metadata, { description, merchant }));
+		check(merchant);
 		const { name, category, price, fee, cancellation, distanceMeters } =
 			merchant;
 		check(
@@ -228,10 +242,18 @@ export async function discover(load: (file: string) => Promise<unknown>) {
 		check(merchant);
 		return { ...merchant, id };
 	});
-	const [dinner, ...lots] = entries;
+	const [dinner, ...offers] = entries;
 	check(
 		dinner?.category === "restaurant" &&
-			lots.every((l) => l.category === "parking"),
+			offers.every((l) => l.category === "service"),
 	);
-	return { dinner, lots };
+	const prepaid = networks.get("arena")?.metadata.prepaid;
+	const [first, standard] = offers;
+	check(first?.id === "arena" && standard?.id === "karpak" && prepaid);
+	return {
+		dinner,
+		first,
+		standard,
+		prepaid: { ...first, price: prepaid, fee: 0 },
+	};
 }
