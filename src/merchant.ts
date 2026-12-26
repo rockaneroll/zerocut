@@ -38,6 +38,7 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 			const peer = await load();
 			select(peer);
 			show(false);
+			window.scrollTo(0, 0);
 		} catch {
 			error.textContent =
 				"Merchant unavailable. Check the approved URL, CORS and published data.";
@@ -53,7 +54,6 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 	function refresh() {
 		files.replaceChildren();
 		use.disabled = true;
-		label.className = "";
 		label.textContent = "Waiting for input";
 		preview.textContent =
 			"Enter a business name and a price to preview your files.";
@@ -71,7 +71,6 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 					merchantQuote(async (file) => JSON.parse(output[file] ?? "")),
 				);
 			label.textContent = "Schema valid";
-			label.className = "green";
 			for (const [filename, content] of Object.entries(output)) {
 				const row = document.createElement("div");
 				const button = document.createElement("button");
@@ -99,7 +98,6 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 			active?.click();
 		} catch (e) {
 			label.textContent = "Invalid input";
-			label.className = "red";
 			preview.textContent =
 				e instanceof Error ? e.message : "Invalid node details.";
 		}

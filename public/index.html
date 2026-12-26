@@ -3,69 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
 <title>ZeroCut · Night out</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./main.js"></script>
 </head>
 <body>
-<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<symbol id="mark" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M7 3h24l-5 7H2zm15 9h-9L1 29h24l5-7H15z"/></symbol>
-<symbol id="keyIcon" viewBox="0 0 24 24"><path d="M14 13a6 6 0 1 0-3-3l-8 8v3h4v-3h3v-2z"/><circle cx="17" cy="7" r=".8"/></symbol>
-<symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
-<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
-<symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v7q0 6-8 10-8-4-8-10V5zM8 12l3 3 5-6"/></symbol>
-<symbol id="wallet" viewBox="0 0 24 24"><path d="M20 9V6H5a2 2 0 0 1 0-4h12M3 4v14q0 2 2 2h15v-5m1-6h-5a3 3 0 0 0 0 6h5z"/></symbol>
-<symbol id="chart" viewBox="0 0 24 24"><path d="M4 19V9m7 10V4m7 15v-7"/></symbol>
-<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 13h5l3-10 4 18 3-8h5"/></symbol>
-<symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
-<symbol id="legacyIcon" viewBox="0 0 24 24"><path d="M4 21V4h11v17m0-13h5v13M2 21h20M8 8h3m-3 4h3m-3 4h3"/></symbol>
-<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
-<symbol id="file" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8l-5-5v6h5M9 13h6m-6 4h4"/></symbol>
-<symbol id="swap" viewBox="0 0 24 24"><path d="M3 7h18l-4-4M21 17H3l4 4"/></symbol>
-<symbol id="ticket" viewBox="0 0 24 24"><path d="M5 3h14v18l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6"/></symbol>
-<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8z"/></symbol>
-<symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-<symbol id="moon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 3 9 9 0 1 0 20 14Z"/></symbol>
-</svg>
-<header><div class="wrap bar">
-<div class="brand"><svg><use href="#mark"/></svg>ZeroCut</div>
-<nav><button class="active" id="demoTab"><svg><use href="#grid"/></svg>Demo console</button><button id="builderTab" aria-label="Merchant Node Builder"><svg><use href="#legacyIcon"/></svg>Merchant builder</button></nav>
-<div class="options"><span class="local"><i></i>Local simulation</span><button id="settings" class="outline"><svg><use href="#keyIcon"/></svg>Model settings<span>BYOK</span></button></div>
-</div></header>
-<main class="wrap">
+<header class="mast">
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" d="M1 19A17 17 0 0 1 32 8ZM35 17A17 17 0 0 1 4 28ZM2 22 34 10v4L2 26Z"/></svg>ZeroCut</div>
+<nav aria-label="Main">
+<button class="active" id="demoTab" aria-pressed="true">Live Checkout</button>
+<button id="builderTab" aria-pressed="false" aria-label="Merchant Node Builder">Merchant Builder</button>
+</nav>
+<button id="settings" class="outline">Model (BYOK) <span aria-hidden="true">↗</span></button>
+</header>
+<main>
 <section id="demo">
-<div class="hero">
-<div class="copy">
-<div class="eyebrow">Tonight’s night out · 3 hours</div>
-<h1>Dinner &amp; a print workshop</h1>
-<p id="intro">Compare the same order on two routes. All prices are illustrative.</p>
-<div class="limits" id="controls">
-<label>Spending limit<select id="cap"><option value="4500">Under $45</option><option value="6000" selected>Under $60</option><option value="8000">Under $80</option></select></label>
+<div class="intro">
+<div class="eyebrow">Local commerce <span>/</span> Tonight · 3 hours</div>
+<h1>Dinner &amp; <i id="activity">a print workshop.</i></h1>
+<p>One basket, two prices. See what you save on fees and how much more stays with local merchants.</p>
+<img src="./print.svg" width="380" height="166" alt="">
+</div>
+<div id="selected" hidden><span id="selection"></span><button class="text" id="removePeer">Remove merchant</button></div>
+<div id="controls">
+<label>Spend under<select id="cap"><option value="4500">$45</option><option value="6000" selected>$60</option><option value="8000">$80</option></select></label>
 <label>Free cancellation<select id="cancel"><option value="free">Required</option><option value="optional">Optional</option></select></label>
 <label>Max walk<select id="distance"><option value="250">250 m</option><option value="500" selected>500 m</option><option value="1000">1,000 m</option></select></label>
+<button class="primary" id="run" disabled><span>Run demo</span><span aria-hidden="true">→</span></button>
 </div>
-<div class="actions"><button class="primary" id="run" disabled><svg><use href="#play"/></svg><span>Run demo</span></button><span id="startup" role="status">Loading site data…</span></div>
-</div>
-</div>
-<div id="selected" hidden><span id="selection"></span><button class="outline" id="removePeer">Remove merchant</button></div>
 <div id="problem" role="alert" hidden></div>
-<div class="dashboard">
-<section class="comparison">
-<div class="sectionTitle"><h2><svg><use href="#chart"/></svg>Cost comparison</h2><small id="phase">Preview · USD</small></div>
-<div class="cards">
+<section id="comparison">
+<div class="rule"><small id="phase">Preview · USD</small><small>Illustrative prices · No real charges</small></div>
+<div id="progress" role="status" hidden></div>
+<div class="sheets">
 <article id="legacy"><h3>Legacy Aggregator</h3></article>
 <article id="direct"><h3>ZeroCut Direct</h3></article>
 </div>
-<div id="progress" role="status" hidden></div>
 <div class="benefit" hidden><span>You save <b></b></span><span>Merchants keep <b></b></span></div>
+<div id="record">
+<button id="stamp" hidden><span>BLOCKED</span> <span id="stampReason"></span></button>
+<span id="route"></span>
+<button id="seal" hidden><span aria-hidden="true">✓</span> Verified receipt <span id="reference"></span></button>
+</div>
 </section>
 <section class="protocol">
-<div class="sectionTitle"><h2><svg><use href="#pulse"/></svg>Protocol inspector</h2><small id="live">Standby</small></div>
-<div class="inspector" id="inspector"></div>
+<div class="rule"><h2>Transaction evidence</h2><small id="live">Standby</small></div>
+<div id="inspector"></div>
 </section>
-</div>
 <section id="explanation" hidden><button id="explain" class="outline">Explain this run</button><span id="destination"></span><p id="modelResult" role="status"></p></section>
 </section>
 <section id="builder" hidden>
@@ -90,17 +76,17 @@
 </section>
 </article>
 <article class="outputs">
-<div class="sectionTitle"><h2>Node files</h2><small id="validity" role="status"></small></div>
+<div class="rule"><h2>Node files</h2><small id="validity" role="status"></small></div>
 <div id="files"></div>
 <pre id="preview"></pre>
 </article>
 </div>
 </section>
-<footer><span>DoWhat <em>×</em> KarPak</span><span>Simulated settlement · No real charges</span></footer>
+<footer><span>DoWhat × KarPak　/　Local simulation</span><span id="startup" role="status">Loading site data…</span></footer>
 </main>
-<dialog id="detail"><div class="dialogHead"><h2 id="detailTitle"></h2><button class="close" aria-label="Close details"><svg><use href="#cross"/></svg></button></div><p id="detailSummary"></p><pre></pre></dialog>
+<dialog id="detail" aria-labelledby="detailTitle"><div class="dialogHead"><h2 id="detailTitle"></h2><button class="close" aria-label="Close details">×</button></div><p id="detailSummary"></p><pre></pre></dialog>
 <dialog id="config" aria-label="Model settings">
-<div class="dialogHead"><h2>Model settings</h2><button class="close" aria-label="Close settings"><svg><use href="#cross"/></svg></button></div>
+<div class="dialogHead"><h2>Model settings</h2><button class="close" aria-label="Close settings">×</button></div>
 <p>Bring your own key for an optional explanation. The demo always runs locally. Your key stays in memory until you clear it or reload.</p>
 <label>Provider<select id="provider"><option value="chat">Chat Completions</option><option value="messages">Messages</option><option value="router">OpenRouter compatible</option></select></label>
 <label>Endpoint base URL<input type="url" id="endpoint" autocomplete="off"></label>
@@ -108,7 +94,7 @@
 <label>API key<input type="password" id="key" autocomplete="off" placeholder="Required for explanations"></label>
 <p>Only “Explain this run” sends the key and cost summary to the endpoint above. Use a trusted provider. Provider charges may apply.</p>
 <div role="alert" id="configError" hidden></div>
-<div class="dialogActions"><button class="outline" id="forget">Clear key</button><button class="primary" id="save">Save for this tab</button></div>
+<div class="dialogActions"><button class="outline" id="forget">Clear key</button><button class="dark" id="save">Save for this tab</button></div>
 </dialog>
 </body>
 </html>
