@@ -1,53 +1,60 @@
 import type { Bill } from "./runtime.ts";
 export const money = (n: number) => "$" + (n / 100).toFixed(2);
-export function renderBill(bill?: Bill) {
+
+function line(
+	list: HTMLElement,
+	label: string,
+	cents?: number,
+	detail?: string,
+) {
+	const term = document.createElement("dt");
+	term.textContent = label;
+	if (detail) {
+		const small = document.createElement("span");
+		small.textContent = detail;
+		term.append(small);
+	}
+	const value = document.createElement("dd");
+	value.textContent = cents === undefined ? "—" : money(cents);
+	list.append(term, value);
+}
+export function renderBill(selected?: Bill["category"], bill?: Bill) {
 	for (const type of ["legacy", "direct"] as const) {
 		const article = document.getElementById(type) as HTMLElement;
+		article.classList.toggle(
+			"long-amount",
+			(bill?.legacy.total ?? 0) >= 1_000_000,
+		);
 		const side = bill?.[type];
 		const heading = article.querySelector("h3") as HTMLElement;
-		const total = document.createElement("strong");
-		total.className = "amount";
-		total.textContent = side ? money(side.total) : "—";
-		const rows = document.createElement("dl");
-		const net = document.createElement("dl");
-		net.className = "merchant";
-		function line(
-			list: HTMLElement,
-			label: string,
-			cents?: number,
-			detail?: string,
-		) {
-			const term = document.createElement("dt");
-			term.textContent = label;
-			if (detail) {
-				const small = document.createElement("small");
-				small.textContent = detail;
-				term.append(small);
-			}
-			const value = document.createElement("dd");
-			value.textContent = cents === undefined ? "—" : money(cents);
-			list.append(term, value);
-		}
-		line(rows, "Dinner", bill?.dinner, bill?.restaurant);
+		const section = document.createElement("small");
+		section.textContent = type === "legacy" ? "01 / Platform" : "02 / Direct";
+		const items = document.createElement("dl");
+		items.className = "lines";
+		line(items, "Set dinner", bill?.dinner, bill?.restaurant);
 		line(
-			rows,
-			bill?.category === "parking"
+			items,
+			selected === "parking"
 				? "Parking"
-				: bill?.merchant.startsWith("Harbor Press") ||
-						bill?.merchant === "Central Press"
-					? "Print workshop"
-					: "Local service",
+				: selected === "service"
+					? "Local service"
+					: "Print workshop",
 			bill?.second,
 			bill?.merchant,
 		);
-		line(rows, "Subtotal", bill?.subtotal);
-		line(rows, "Platform fee", side?.fee);
+		line(items, "Subtotal", bill?.subtotal);
+		line(items, "Platform fee", side?.fee);
+		const total = document.createElement("dl");
+		total.className = "total";
+		line(total, "You pay", side?.total);
+		const net = document.createElement("dl");
+		net.className = side?.rate === 0 ? "net commission-free" : "net";
 		line(
 			net,
 			side ? side.rate + "% commission" : "Commission",
 			side?.commission,
 		);
 		line(net, "Merchant net", side?.net);
-		article.replaceChildren(heading, total, rows, net);
+		article.replaceChildren(section, heading, items, total, net);
 	}
 }

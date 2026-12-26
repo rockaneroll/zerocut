@@ -38,46 +38,31 @@ const reasons: Record<string, string> = {
 	DISTANCE: "walking distance",
 };
 const rows = [
-	["identity", "user", "KYA trust score", "DoWhat identity"],
-	["mandate", "file", "Signed mandate", "AP2 constraints"],
-	["frames", "swap", "HTTP 402 handshake", "x402 v2 · offer-and-receipt"],
-	["conflict", "shield", "Intent Diff", "Circuit breaker"],
-	["receipt", "ticket", "Receipt verification", "KarPak settlement"],
+	["identity", "KYA", "KYA trust score"],
+	["mandate", "Mandate", "Signed mandate"],
+	["frames", "x402 frames", "HTTP 402 handshake"],
+	["conflict", "Intent Diff", "Conflict Report"],
+	["receipt", "Receipt", "Receipt verification"],
 ] as const;
-const icon = (id: string) =>
-	'<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
-for (const [id, glyph, title, subtitle] of rows) {
+for (const [id, label, title] of rows) {
 	const b = document.createElement("button");
 	b.id = id;
-	b.innerHTML =
-		icon(glyph) +
-		"<span>" +
-		title +
-		"<span>" +
-		subtitle +
-		"</span></span><b></b>" +
-		icon("arrow");
+	b.title = title;
+	b.textContent = label;
+	b.append(document.createElement("b"));
 	el("inspector").append(b);
 }
+el("stamp").onclick = () => el("conflict").click();
+el("seal").onclick = () => el("receipt").click();
 for (const b of document.querySelectorAll<HTMLButtonElement>(".close"))
 	b.onclick = () => b.closest("dialog")?.close();
-function report(
-	id: string,
-	badge: string,
-	summary: string,
-	data?: unknown,
-	tone = "good",
-) {
+function report(id: string, badge: string, summary: string, data?: unknown) {
 	const button = el(id) as HTMLButtonElement;
 	button.disabled = !data;
 	const label = required(button.querySelector("b"));
 	label.textContent = badge;
-	label.className = data ? tone : "";
 	button.onclick = () => {
-		el("detailTitle").textContent =
-			id === "conflict"
-				? "Conflict Report"
-				: (button.querySelector("span")?.firstChild?.textContent ?? "");
+		el("detailTitle").textContent = button.title;
 		el("detailSummary").textContent = summary;
 		required(detail.querySelector("pre")).textContent = JSON.stringify(
 			data,
@@ -105,15 +90,16 @@ let revision = 0;
 let ready = false;
 function reset() {
 	for (const [id] of rows) report(id, "—", "");
-	required(el("receipt").querySelector("span span")).textContent =
-		"KarPak settlement";
+	el("stamp").hidden = el("seal").hidden = el("record").hidden = true;
+	el("route").textContent = "";
+	el("demo").dataset.step = "ready";
 	el("problem").hidden = true;
 	benefit.hidden = progress.hidden = true;
 	el("live").className = "";
 	el("live").textContent = "Standby";
 	el("phase").textContent = "Preview · USD";
 	setSummary("");
-	renderBill();
+	renderBill(peer?.category);
 }
 function mandateReport(m: Authorization["mandate"]) {
 	const plan = m.claims.constraints[0];
@@ -144,7 +130,10 @@ async function update(sign: boolean) {
 	reset();
 	signed = undefined;
 	trigger.disabled = true;
-	if (!ready) return;
+	if (!ready) {
+		el("problem").hidden = false;
+		return;
+	}
 	const options = values();
 	status.textContent = sign ? "Signing mandate…" : "No active mandate";
 	try {
@@ -153,7 +142,7 @@ async function update(sign: boolean) {
 			sign ? authorize(options, peer) : undefined,
 		]);
 		if (version !== revision) return;
-		renderBill(bill);
+		renderBill(peer?.category, bill);
 		if (draft) {
 			signed = draft;
 			mandateReport(draft.mandate);
@@ -171,12 +160,12 @@ merchantBuilder((next) => {
 	el("selection").textContent = peer
 		? "Selected merchant · " + peer.name + " · " + money(peer.price)
 		: "";
-	required(el("demo").querySelector("h1")).textContent =
+	el("activity").textContent =
 		peer?.category === "parking"
-			? "Dinner & nearby parking"
+			? "nearby parking."
 			: peer?.category === "service"
-				? "Dinner & a local service"
-				: "Dinner & a print workshop";
+				? "a local service."
+				: "a print workshop.";
 	void update(true);
 });
 for (const control of controls) control.onchange = () => void update(true);
@@ -190,8 +179,9 @@ try {
 	ready = true;
 	await update(false);
 } catch {
-	status.setAttribute("role", "alert");
-	status.textContent = "Site data unavailable. Reload to try again.";
+	status.textContent = "No active mandate";
+	el("problem").hidden = false;
+	el("problem").textContent = "Site data unavailable. Reload to try again.";
 }
 function busy(value: boolean) {
 	for (const input of [
@@ -247,12 +237,19 @@ trigger.onclick = async () => {
 					.join(", ");
 				progress.textContent = merchant + " blocked · " + issues;
 				status.textContent = "Offer blocked";
+				el("stamp").hidden = el("record").hidden = false;
+				el("stampReason").textContent = e.conflict.violations.some(
+					(v) => v.rule === "SURGE",
+				)
+					? "SURGE / POLICY"
+					: "POLICY";
+				el("route").textContent = merchant + " rejected · " + issues;
+
 				report(
 					"conflict",
 					"Blocked",
 					merchant + " was blocked before payment. Check " + issues + ".",
 					e.conflict,
-					"bad",
 				);
 				break;
 			}
@@ -270,12 +267,14 @@ trigger.onclick = async () => {
 					query.claims.cents + booking.claims.cents !== outcome.total
 				)
 					throw Error("Inconsistent settlement");
-				renderBill(bill);
+				renderBill(peer?.category, bill);
 				benefit.hidden = false;
 				progress.hidden = true;
 				const credit = money(query.claims.cents);
-				required(el("receipt").querySelector("span span")).textContent =
-					merchant + " · " + credit + " credited";
+				el("record").hidden = el("seal").hidden = false;
+				el("reference").textContent = booking.claims.transaction.slice(0, 8);
+				el("route").textContent +=
+					" → " + merchant + " · " + bill.distance + " m";
 				const saved = money(bill.legacy.total - outcome.total);
 				const kept = money(bill.direct.net - bill.legacy.net);
 				const totals = benefit.querySelectorAll("b");
@@ -299,7 +298,7 @@ trigger.onclick = async () => {
 						publicKey: e.key,
 					},
 				);
-				el("phase").textContent = "Final · USD";
+				el("phase").textContent = "Settled · USD";
 				el("live").textContent = "Complete";
 				status.textContent = "Receipt verified";
 				setSummary(
@@ -317,6 +316,16 @@ trigger.onclick = async () => {
 						bill.legacy.rate +
 						"% commission.",
 				);
+				if (
+					!document.querySelector("dialog[open]") &&
+					el("record").getBoundingClientRect().bottom > innerHeight
+				)
+					el("comparison").scrollIntoView({
+						block: "end",
+						behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+							? "instant"
+							: "smooth",
+					});
 				return;
 			}
 		}
