@@ -1,0 +1,13 @@
+{
+  "metadata": {
+    "description": "KarPak Harbor Lot offers three hours of cancellable parking.",
+    "merchant": {"name": "KarPak Harbor Lot", "category": "parking", "price": 1400, "fee": 0, "cancellation": "free", "distanceMeters": 320}
+  },
+  "max_steps": 1,
+  "tools": [{
+    "name": "karpak_quote",
+    "function": {"description": "Quote three hours of parking in USD cents.", "parameters": {"type": "object", "properties": {}, "additionalProperties": false}},
+    "instructions": "Return the parking price and cancellation terms.",
+    "tools": []
+  }]
+}

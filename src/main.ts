@@ -1,3 +1,4 @@
+import "./runtime.ts";
 const status = document.querySelector<HTMLElement>("#startup");
 if (status) {
 	try {

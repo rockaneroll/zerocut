@@ -1,0 +1,13 @@
+{
+  "metadata": {
+    "description": "Ember Kitchen offers a set dinner with free cancellation.",
+    "merchant": {"name": "Ember Kitchen", "category": "restaurant", "price": 3800, "fee": 0, "cancellation": "free", "distanceMeters": 0}
+  },
+  "max_steps": 1,
+  "tools": [{
+    "name": "ember_quote",
+    "function": {"description": "Quote a set dinner in USD cents.", "parameters": {"type": "object", "properties": {}, "additionalProperties": false}},
+    "instructions": "Return the dinner price and cancellation terms.",
+    "tools": []
+  }]
+}

@@ -1,0 +1,12 @@
+{
+  "brand": "ZeroCut",
+  "networks": [
+    {"name": "dowhat", "front_man": "concierge", "hocon": "./dowhat.network.json", "description": "Arrange dinner and parking within a signed spending limit."},
+    {"name": "ember", "front_man": "ember_quote", "hocon": "./ember.network.json", "description": "Ember Kitchen offers a set dinner with free cancellation."},
+    {"name": "arena", "front_man": "arena_quote", "hocon": "./arena.network.json", "description": "Arena Garage offers three hours of event parking."},
+    {"name": "karpak", "front_man": "karpak_quote", "hocon": "./karpak.network.json", "description": "KarPak Harbor Lot offers three hours of cancellable parking."}
+  ],
+  "llm_router": {"mock": true, "model": "local"},
+  "peer_policy": {"mode": "closed", "deny_origins": []},
+  "allowed_peers": []
+}

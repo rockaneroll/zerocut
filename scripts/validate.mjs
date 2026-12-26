@@ -1,3 +1,4 @@
+import { discover } from "../src/discovery.ts";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { serve } from "./server.mjs";
@@ -16,6 +17,7 @@ const origin = await serve({
 	},
 });
 try {
+	await discover(async (file) => (await fetch(new URL(file, origin))).json());
 	for (const file of files) {
 		const res = await fetch(origin + "/" + file, {
 			headers: { Origin: "https://example.org" },
