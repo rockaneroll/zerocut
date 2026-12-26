@@ -1,5 +1,6 @@
 import {
 	links,
+	descriptor,
 	parameters,
 	policy,
 	validateManifest,
@@ -69,6 +70,7 @@ export function kit(input: Details): Record<string, string> {
 	const manifest = validateManifest({
 		brand: name,
 		...policy,
+		webmcp: descriptor(front),
 		networks: [
 			{ name: id, front_man: front, hocon: "./" + filename, description },
 		],

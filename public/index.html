@@ -45,6 +45,7 @@
 <div class="actions"><button class="primary" id="run" disabled><svg><use href="#play"/></svg><span>Run demo</span></button><span id="startup" role="status">Loading site data…</span></div>
 </div>
 </div>
+<div id="selected" hidden><span id="selection"></span><button class="outline" id="removePeer">Remove merchant</button></div>
 <div id="problem" role="alert" hidden></div>
 <div class="dashboard">
 <section class="comparison">
@@ -81,7 +82,15 @@
 <label>Business type<select id="category"><option value="restaurant">Restaurant</option><option value="service">Local service</option><option value="parking">Parking lot</option></select></label>
 <label>Price in USD<input id="price" inputmode="decimal" placeholder="18.50"></label>
 <label>Cancellation<select id="cancellation"><option value="free">Free cancellation</option><option value="none">Non-refundable</option></select></label>
+<button id="useKit" class="primary" disabled>Use in checkout</button>
 <p>Choose a file to preview it. Download all six into one folder and load <code>webmcp.js</code> from the page. Pricing is simulated.</p>
+<section id="peerPanel">
+<h3>Connect a published merchant</h3>
+<label>Approved merchant URL<input id="peerURL" type="url" placeholder="Enter the network URL"></label>
+<p>Connect to read the public manifest, network and pricing from this address. No credentials are sent.</p>
+<button class="outline" id="connect">Connect merchant</button>
+<div id="peerError" hidden role="alert"></div>
+</section>
 </article>
 <article class="outputs">
 <div class="sectionTitle"><h2>Node files</h2><small id="validity" role="status"></small></div>

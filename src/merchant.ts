@@ -1,5 +1,7 @@
 import { kit } from "./builder.ts";
-export function merchantBuilder() {
+import { loadPeer, merchantQuote } from "./peer.ts";
+import type { Listing } from "./discovery.ts";
+export function merchantBuilder(select: (peer?: Listing) => void) {
 	const get = (id: string) => document.getElementById(id) as HTMLInputElement;
 	const builder = get("builder"),
 		demo = get("demo"),
@@ -26,8 +28,31 @@ export function merchantBuilder() {
 		label = get("validity"),
 		preview = get("preview");
 	let selected = "";
+	const use = get("useKit"),
+		connect = get("connect"),
+		error = get("peerError");
+	const attach = async (load: () => Promise<Listing>) => {
+		demoTab.disabled = connect.disabled = use.disabled = true;
+		error.hidden = true;
+		try {
+			const peer = await load();
+			select(peer);
+			show(false);
+		} catch {
+			error.textContent =
+				"Merchant unavailable. Check the approved URL, CORS and published data.";
+			error.hidden = false;
+		} finally {
+			demoTab.disabled = connect.disabled = false;
+			use.disabled = !files.children.length;
+		}
+	};
+	connect.onclick = () => attach(() => loadPeer(get("peerURL").value.trim()));
+	get("removePeer").onclick = () => select();
+
 	function refresh() {
 		files.replaceChildren();
+		use.disabled = true;
 		label.className = "";
 		label.textContent = "Waiting for input";
 		preview.textContent =
@@ -40,6 +65,11 @@ export function merchantBuilder() {
 				price: price.value,
 				cancellation: cancellation.value,
 			});
+			use.disabled = connect.disabled;
+			use.onclick = () =>
+				attach(() =>
+					merchantQuote(async (file) => JSON.parse(output[file] ?? "")),
+				);
 			label.textContent = "Schema valid";
 			label.className = "green";
 			for (const [filename, content] of Object.entries(output)) {

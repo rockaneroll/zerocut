@@ -19,11 +19,20 @@ export const parameters = {
 };
 export const policy = {
 	llm_router: { mock: true, model: "local" },
-	peer_policy: { mode: "closed", deny_origins: [] },
-	allowed_peers: [],
+	peer_policy: { mode: "allowlist", deny_origins: [] },
+	allowed_peers: [] as string[],
 };
 export const links = { version: 1, networks: {} };
-type Site = { brand: string; networks: Reference[] } & typeof policy;
+export const descriptor = (name: string) => ({
+	name,
+	inputSchema: parameters,
+	readOnly: true,
+});
+type Site = {
+	webmcp: ReturnType<typeof descriptor>;
+	brand: string;
+	networks: Reference[];
+} & typeof policy;
 type Tool = {
 	name: string;
 	function: { description: string; parameters: typeof parameters };
@@ -39,7 +48,7 @@ type Network = {
 function check(condition: unknown): asserts condition {
 	if (!condition) throw Error("Invalid network data");
 }
-const exact = (a: unknown, b: unknown): boolean => {
+export const exact = (a: unknown, b: unknown): boolean => {
 	if (typeof a !== "object" || !a || typeof b !== "object" || !b)
 		return a === b;
 	return (
@@ -60,6 +69,38 @@ const identifier = (s: string) =>
 const money = (n: number) =>
 	Number.isSafeInteger(n) && n >= 0 && n <= 100000000;
 
+export function loopback(host: string) {
+	return host === "127.0.0.1" || host === "localhost";
+}
+function publicOrigin(raw: string) {
+	const url = new URL(raw);
+	if (url.origin !== raw) return false;
+	if (loopback(url.hostname))
+		return url.protocol === "http:" && Number(url.port) >= 1024;
+	return (
+		url.protocol === "https:" &&
+		/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(url.hostname) &&
+		!/(^|\.)(?:localhost|internal|local|lan|home|arpa|intranet|localdomain)$/.test(
+			url.hostname,
+		)
+	);
+}
+export function binding(site: Site, value: unknown) {
+	const merchant = (value as { networks?: { dowhat?: { merchant?: string } } })
+		?.networks?.dowhat?.merchant;
+	check(
+		merchant &&
+			exact(value, { version: 1, networks: { dowhat: { merchant } } }),
+	);
+	const url = new URL(merchant);
+	const name = url.pathname.slice(1);
+	check(
+		site.allowed_peers.includes(url.origin) &&
+			identifier(name) &&
+			merchant === url.origin + "/" + name,
+	);
+	return { merchant, name, origin: url.origin };
+}
 export function validateManifest(value: unknown) {
 	const site = value as Site;
 	check(
@@ -68,7 +109,27 @@ export function validateManifest(value: unknown) {
 			site.networks.length >= 1 &&
 			site.networks.length <= 8,
 	);
-	check(exact(site, { brand: site.brand, networks: site.networks, ...policy }));
+	const { allowed_peers } = site;
+	check(
+		Array.isArray(allowed_peers) &&
+			allowed_peers.length <= 8 &&
+			allowed_peers.every(publicOrigin) &&
+			new Set(allowed_peers).size === allowed_peers.length,
+	);
+	const tool =
+		site.networks[0]?.name === "dowhat"
+			? "zerocut_night_out"
+			: site.networks[0]?.front_man;
+	check(
+		tool &&
+			exact(site, {
+				brand: site.brand,
+				networks: site.networks,
+				...policy,
+				allowed_peers,
+				webmcp: descriptor(tool),
+			}),
+	);
 	const names = new Set();
 	for (const ref of site.networks) {
 		const { name, front_man, hocon, description } = ref;
@@ -156,7 +217,7 @@ export function validateNetwork(ref: Reference, value: unknown) {
 export type Listing = Merchant & { id: string };
 export async function discover(load: (file: string) => Promise<unknown>) {
 	const site = validateManifest(await load("agent-manifest.json"));
-	check(exact(await load("links.json"), links));
+	binding(site, await load("links.json"));
 	const networks = new Map<string, Network>();
 	for (const ref of site.networks)
 		networks.set(ref.name, validateNetwork(ref, await load(ref.hocon)));
