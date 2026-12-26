@@ -1,8 +1,16 @@
 import { merchantBuilder } from "./merchant.ts";
-merchantBuilder();
 import { run, type Telemetry } from "./runtime.ts";
 import { configure } from "./model.ts";
 
+merchantBuilder();
+const localTime = (unix: number) =>
+	new Date(unix * 1000).toLocaleString("en-US", {
+		month: "short",
+		day: "numeric",
+		hour: "numeric",
+		minute: "2-digit",
+		timeZoneName: "short",
+	});
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 function required<T>(value: T | null | undefined): T {
 	if (value == null) throw Error("Missing interface element");
@@ -142,7 +150,8 @@ trigger.onclick = async () => {
 			case "discovery":
 				status.textContent = "3 merchant nodes found";
 				break;
-			case "mandate":
+			case "mandate": {
+				const plan = e.mandate.claims.constraints[0];
 				status.textContent = "Mandate signed";
 				report(
 					"identity",
@@ -153,10 +162,14 @@ trigger.onclick = async () => {
 				report(
 					"mandate",
 					"Signed",
-					"Free cancellation, three hours and a total strictly under $60. Amounts use USD cents and times use Unix seconds.",
+					localTime(plan.starts) +
+						" to " +
+						localTime(plan.ends) +
+						". Free cancellation and a total strictly under $60. Amounts use USD cents and times use Unix seconds.",
 					e.mandate,
 				);
 				break;
+			}
 			case "quote": {
 				const q = e.quote;
 				lot = e.node.name;
