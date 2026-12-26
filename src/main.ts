@@ -2,7 +2,8 @@ import { merchantBuilder } from "./merchant.ts";
 import { run, type Telemetry } from "./runtime.ts";
 import { configure } from "./model.ts";
 
-merchantBuilder();
+import type { Listing } from "./discovery.ts";
+let peer: Listing | undefined;
 const localTime = (unix: number) =>
 	new Date(unix * 1000).toLocaleString("en-US", {
 		month: "short",
@@ -111,6 +112,19 @@ function reset() {
 	setSummary("");
 }
 reset();
+merchantBuilder((next) => {
+	peer = next;
+	reset();
+	el("selected").hidden = !peer;
+	el("selection").textContent = peer
+		? "Selected merchant · " + peer.name + " · " + money(peer.price)
+		: "";
+	el("phase").textContent = "Preview · USD";
+	el("live").textContent = "Standby";
+	status.textContent = "No active mandate";
+	const benefit = required(document.querySelector<HTMLElement>(".benefit"));
+	benefit.hidden = true;
+});
 try {
 	const response = await fetch("./status.json", {
 		credentials: "omit",
@@ -127,6 +141,8 @@ const buttonLabel = required(trigger.querySelector("span"));
 trigger.onclick = async () => {
 	if (trigger.disabled) return;
 	trigger.disabled = true;
+	(el("builderTab") as HTMLButtonElement).disabled = true;
+	(el("removePeer") as HTMLButtonElement).disabled = true;
 	reset();
 	el("phase").textContent = "Comparing · USD";
 	el("live").textContent = "Running";
@@ -257,7 +273,7 @@ trigger.onclick = async () => {
 			await new Promise((r) => setTimeout(r, e.kind === "blocked" ? 950 : 430));
 	};
 	try {
-		await run(event);
+		await run(event, peer);
 	} catch {
 		progress.hidden = true;
 		el("problem").hidden = false;
@@ -269,6 +285,8 @@ trigger.onclick = async () => {
 		el("live").className = "red";
 	} finally {
 		buttonLabel.textContent = "Run again";
+		(el("builderTab") as HTMLButtonElement).disabled = false;
+		(el("removePeer") as HTMLButtonElement).disabled = false;
 		trigger.disabled = false;
 	}
 };

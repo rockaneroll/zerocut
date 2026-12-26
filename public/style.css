@@ -943,3 +943,22 @@ pre {
 		display: none;
 	}
 }
+#selected {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	margin-top: 16px;
+	flex-wrap: wrap;
+}
+#selection {
+	overflow-wrap: anywhere;
+}
+#peerPanel {
+	margin-top: 24px;
+	border-top: 1px solid var(--border);
+	padding-top: 16px;
+}
+#useKit:disabled {
+	opacity: 0.45;
+}

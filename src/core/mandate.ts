@@ -48,7 +48,8 @@ export function validPlan(p: Plan, now: number) {
 		integer(p.maxDistanceMeters) &&
 		p.currency === "USD" &&
 		p.cancellation === "free" &&
-		same(p.items, ["dinner", "parking"])
+		(same(p.items, ["dinner", "parking"]) ||
+			same(p.items, ["dinner", "service"]))
 	);
 }
 export async function compile(

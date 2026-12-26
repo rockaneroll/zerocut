@@ -6,7 +6,13 @@ import {
 	type Violation,
 } from "./core/mandate.ts";
 import { session, verifyReceipt } from "./core/settlement.ts";
-import { discover, parameters, type Listing } from "./discovery.ts";
+import { local, canContact } from "./peer.ts";
+import {
+	validateManifest,
+	discover,
+	parameters,
+	type Listing,
+} from "./discovery.ts";
 
 type Outcome = Awaited<
 	ReturnType<Awaited<ReturnType<typeof session>>["submit"]>
@@ -24,30 +30,21 @@ export type Telemetry =
 			outcome: Extract<Outcome, { ok: true }>;
 			key: JsonWebKey;
 	  };
-async function local(file: string) {
-	const response = await fetch(new URL(file, import.meta.url), {
-		credentials: "omit",
-		redirect: "error",
-		signal: AbortSignal.timeout(4000),
-	});
-	if (
-		!response.ok ||
-		!response.headers.get("content-type")?.startsWith("application/json")
-	)
-		throw Error("Missing network data");
-	const text = await response.text();
-	if (text.length > 32768) throw Error("Network too large");
-	return JSON.parse(text);
-}
 export async function run(
 	emit: (e: Telemetry) => void | Promise<void> = () => {},
+	peer?: Listing,
 ) {
 	const catalog = await discover(local);
+	if (peer) {
+		if (peer.category === "restaurant") catalog.dinner = structuredClone(peer);
+		else catalog.lots.splice(1, 1, structuredClone(peer));
+	}
 	const { dinner, lots } = catalog;
 	await emit({ kind: "discovery", catalog: structuredClone(catalog) });
 	const s = await session();
 	const now = Math.floor(Date.now() / 1000);
 	const plan = nightOut(now);
+	if (peer?.category === "service") plan.items = ["dinner", "service"];
 	const mandate = await s.compile(plan);
 	if (!(await verifyMandate(s.holder, mandate)))
 		throw Error("Unverified mandate");
@@ -59,7 +56,7 @@ export async function run(
 		const fee = dinner.fee + node.fee;
 		const { items, starts, ends, currency } = plan;
 		const terms: Terms = {
-			items,
+			items: [items[0] ?? "dinner", node.category],
 			starts,
 			ends,
 			currency,
@@ -89,7 +86,9 @@ export async function run(
 			await emit({ kind: "blocked", conflict: structuredClone(conflict) });
 			if (
 				!conflict.violations.every((v) =>
-					["SURGE", "CANCELLATION", "BUDGET", "DISTANCE"].includes(v.rule),
+					["SURGE", "CANCELLATION", "BUDGET", "DISTANCE", "ITEMS"].includes(
+						v.rule,
+					),
 				)
 			)
 				throw Error("Authorization declined");
@@ -152,3 +151,34 @@ if (
 		configurable: true,
 	});
 }
+
+// Only a configured caller can request the built-in simulation. No tab state crosses this boundary.
+let responding = false;
+window.addEventListener("message", async (event) => {
+	const { data, origin, source } = event;
+	if (
+		responding ||
+		!source ||
+		!data ||
+		data.name !== registeredTool.name ||
+		typeof data.id !== "string" ||
+		!/^[a-zA-Z0-9_-]{1,64}$/.test(data.id)
+	)
+		return;
+	responding = true;
+	try {
+		const site = validateManifest(await local("agent-manifest.json"));
+		if (!canContact(origin, site.allowed_peers)) return;
+		const reply = await registeredTool.execute(data.input);
+		const text = reply.content[0]?.text;
+		if (text)
+			source.postMessage(
+				{ id: data.id, result: JSON.parse(text) },
+				{ targetOrigin: origin },
+			);
+	} catch {
+		// Never expose diagnostics or credentials to callers.
+	} finally {
+		responding = false;
+	}
+});
