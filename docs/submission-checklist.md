@@ -15,7 +15,7 @@ npm run preflight
 
 - [ ] Require exit code 0 and `Result: PASS`. Preflight runs `npm run check`, serves the resulting `dist/` with the production headers on a temporary loopback port and invokes the official checker with `--local-site`. It withholds provider keys. Record warnings and the skipped real model request with the result. A local pass leaves public HTTPS access and real provider compatibility unverified.
 - [ ] Run the [110-second demo](demo-script.md) without a key, including refusal, rerouting and confirmation. Rehearse the [independent merchant](peers.md) on the second local origin.
-- [ ] Use `npm run screenshots` to review the desktop, tablet and mobile screenshots. Record a short video showing the proposed basket, a blocked quote and the separate buyer and merchant benefits. Keep keys and personal information out of every frame.
+- [ ] Use `npm run screenshots` to review the desktop, tablet and mobile screenshots. Record the [browser walkthrough](demo-script.md) in under two minutes. Include an English explanation by the entrant. Check captions, avoid third-party marks and leave out music. Keep credentials and personal information out of every frame.
 
 ## Owner approvals and public verification
 
@@ -28,4 +28,5 @@ npm run preflight
 node "$AGENTIC_WEB_DIR/conformance/check_site.mjs" "$PUBLIC_URL"
 ```
 
+- [ ] After approval, make the video public on YouTube and test playback while signed out. Include the video link, at least one screenshot and the community tool `zerocut-init` in the [challenge submission](https://cognizant-agenticweb.devpost.com/rules).
 - [ ] Prepare the Devpost form with the public site and repository URLs, video, screenshots, setup steps and simulation limits. Check each link while signed out. Obtain final approval before submitting.

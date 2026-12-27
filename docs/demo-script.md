@@ -1,15 +1,20 @@
 # ZeroCut in 110 seconds
 
-Start from the [quickstart](../README.md) with default limits and no key.
+Start [both sites](../README.md) without a key.
 
 | Time | Action | Narration |
 | --- | --- | --- |
-| 0:00 | Select **Run demo**. | I want dinner and a print workshop under $60, within 500 meters, with free cancellation. |
-| 0:10 | Open **BLOCKED**. | Central Press added $20 and refused refunds. Intent Diff caught both changes and the budget overrun before payment. |
-| 0:24 | Close the report. Compare the receipts. | DoWhat found Harbor Press. The same basket costs $52 direct. Our illustrative platform adds its own $20 fee. I save that fee. Merchants keep the 28% commission, another $14.56. |
-| 0:42 | Open **Verified receipt**. | KarPak simulates two payments. The one-cent quote counts toward the booking. Both signatures verify in my browser. |
-| 0:55 | Close details. Set **Spend under** to $45 and run again. | Both offers fail. The browser stops at $0.00. |
-| 1:06 | Restore $60. Open **Merchant Builder**. Enter Oak & Pine, Local service, 13.75. Select **Use in checkout**. | A local merchant can publish its own offer. |
-| 1:23 | In **Ask DoWhat**, type “Dinner and a service under $60” and select **Send**. | This concierge runs locally. With a key, a model calls the same actions and can propose a booking. Only I can approve. |
-| 1:41 | Select **Confirm booking**. | Dinner and the new service total $51.75. No money moved. |
+| 0:00 | Select **Run demo**. | Dinner and a print workshop, under $60, within 500 meters, free cancellation. |
+| 0:08 | Open **BLOCKED**. | Central Press added $20 and refused refunds. Intent Diff rejects both changes. |
+| 0:16 | Compare totals. | Same $52 basket. Illustrative buyer fee saved, $20. Merchants retain $14.56 more. |
+| 0:24 | Open **Verified receipt**. | The one-cent quote counts toward settlement. |
+| 0:32 | Set $45 and run again. | Both rejected. $0.00 charged. |
+| 0:40 | Select **Try example**, then **Send**. | Review before signing. |
+| 0:49 | Cancel. | A model-driven concierge can propose. Only I can confirm. |
+| 0:57 | Send “Dinner only tomorrow at 7 pm under $45”. Confirm. | Dinner costs $38.00. |
+| 1:05 | In **Merchant Builder**, enter Oak & Pine, Local service, 13.75. | Six files describe this offer. |
+| 1:14 | Open the studio site. | Merchants publish prices independently. |
+| 1:22 | Select **Pair with dinner**, then **Connect merchant**. | Three public files verify the terms. |
+| 1:30 | Send “Dinner and a service under $55, free cancellation”. | A new mandate protects this basket. |
+| 1:40 | Confirm. | Merchants keep $51.75. No money moved. |
 | 1:50 | End recording. | |
