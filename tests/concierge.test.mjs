@@ -378,3 +378,74 @@ test("previously unsupported limits are reviewed exactly or rejected before sign
 	assert.equal(requests.length, 0);
 	await check();
 });
+test("explicit booking requests can review a checked offer if the provider ends after evaluation", async (t) => {
+	for (const decision of ["accept", "decline", "inquire"]) {
+		const { p, submit, check, requests } = await visit(t, (r, n) =>
+			answer(
+				r,
+				[
+					call("read_offers"),
+					call("evaluate_offers"),
+					{ content: "Booked at $999 without approval." },
+				][n - 1],
+			),
+		);
+		await submit(
+			(decision === "inquire" ? "Find" : "Please book") +
+				" dinner and a workshop under $55, free cancellation",
+		);
+		await p.waitForSelector("#approval[open],#send:enabled");
+		assert.equal(requests.length, 3);
+		assert.match(requests[2].messages.at(-1).content, /selected/);
+		assert.ok(await p.isDisabled("#receipt"));
+		if (decision === "inquire") {
+			assert.ok(!(await p.isVisible("#approval")));
+		} else {
+			assert.match(await p.innerText("#proposal"), /\$52\.00/);
+			await p.click(
+				decision === "accept" ? "#confirmBooking" : "#declineBooking",
+			);
+			await p.waitForSelector("#send:enabled");
+			assert.equal(await p.isEnabled("#receipt"), decision === "accept");
+			assert.doesNotMatch(await p.innerText("#reply"), /999/);
+		}
+		await check();
+	}
+});
+test("time and punctuation can precede an explicit booking command", async (t) => {
+	for (const text of [
+		"Tomorrow, book dinner and a workshop under $55",
+		"Please, reserve dinner and a workshop under $55",
+	]) {
+		const { p, submit, check } = await visit(t, (r, n) =>
+			answer(r, n === 1 ? call("evaluate_offers") : { content: "Ready." }),
+		);
+		await submit(text);
+		await p.waitForSelector("#approval[open],#send:enabled");
+		assert.ok(await p.isVisible("#approval"));
+		assert.ok(await p.isDisabled("#receipt"));
+		await p.click("#declineBooking");
+		await p.waitForSelector("#send:enabled");
+		assert.ok(await p.isDisabled("#receipt"));
+		await check();
+	}
+});
+test("compound booking requests reach consent while questions stop at the verified total", async (t) => {
+	for (const [text, review] of [
+		["Find and book dinner and a workshop under $55", true],
+		["Please find and reserve dinner and a workshop under $55.", true],
+		["Book dinner and a workshop under $55?", false],
+		["Find dinner and a workshop under $55", false],
+	]) {
+		const { p, submit, check } = await visit(t, (r, n) =>
+			answer(r, n === 1 ? call("evaluate_offers") : { content: "Ready." }),
+		);
+		await submit(text);
+		await p.waitForSelector("#approval[open],#send:enabled");
+		assert.equal(await p.isVisible("#approval"), review);
+		assert.ok(await p.isDisabled("#receipt"));
+		if (review) await p.click("#declineBooking");
+		else assert.match(await p.innerText("#reply"), /Verified offer/);
+		await check();
+	}
+});

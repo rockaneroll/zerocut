@@ -115,6 +115,26 @@ export async function concierge(
 		if (decision === "cancelled") return "Booking cancelled. No charge.";
 		const { call, assistant } = reply;
 		if (!call) {
+			if (
+				proposal &&
+				!decision &&
+				typeof reply.text === "string" &&
+				reply.text.trim()
+			) {
+				// A checked offer can go to the visitor even when the model stops at a summary.
+				if (
+					/\b(?:book|reserve)\b/i.test(text) &&
+					!/\?|\b(?:compare|suggest)\b/i.test(text)
+				) {
+					await propose();
+					break;
+				}
+				return (
+					"Verified offer · " +
+					money(proposal.terms.total) +
+					" total. No booking."
+				);
+			}
 			if (typeof reply.text === "string" && reply.text.trim())
 				return "Model suggestion · " + reply.text.slice(0, 1500);
 			break;
@@ -145,8 +165,16 @@ export async function concierge(
 						: { dinner, first, alternative };
 				break;
 			case "evaluate_offers": {
-				const { bill, conflict } = await review();
-				output = { bill, conflict };
+				const { bill, conflict, terms } = await review();
+				output = {
+					selected: {
+						node: terms.node,
+						total: terms.total,
+						cancellation: terms.cancellation,
+					},
+					bill,
+					rejected: conflict,
+				};
 				break;
 			}
 			case "propose_booking":

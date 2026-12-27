@@ -334,3 +334,39 @@ test("studio refuses ungrounded text and verifies its own listing before any pro
 	assert.match(await p.innerText("#terms"), /unavailable/);
 	assert.equal(requests, 1);
 });
+test("a studio model cannot replace verified financial terms after a read", async (t) => {
+	const { p } = await browser(t, 390);
+	await p.goto(shop);
+	await p.click("#askStudio");
+	let n = 0;
+	await p.route("https://api.openai.com/v1/chat/completions", (r) =>
+		r.fulfill({
+			json: {
+				choices: [
+					{
+						message:
+							++n === 1
+								? {
+										tool_calls: [
+											{
+												id: "r",
+												type: "function",
+												function: { name: "read_quote", arguments: "{}" },
+											},
+										],
+									}
+								: { content: "$999. No refunds." },
+					},
+				],
+			},
+		}),
+	);
+	await p.fill("#studioKey", crypto.randomUUID());
+	await p.click("#useKey");
+	await p.fill("#question", "What are your terms?");
+	await p.click("#answer");
+	await p.waitForSelector("#answer:enabled");
+	assert.equal(n, 2);
+	assert.match(await p.innerText("#terms"), /13\.75.*Free cancellation/);
+	assert.doesNotMatch(await p.innerText("#terms"), /999|no refunds/i);
+});
