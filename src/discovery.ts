@@ -24,7 +24,7 @@ export const router = {
 export const pages = {
 	origin: "https://rockaneroll.github.io",
 	checkout: "https://rockaneroll.github.io/zerocut/",
-	merchant: "https://rockaneroll.github.io/zerocut-merchant/",
+	merchant: "https://rockaneroll.github.io/zerocut/merchant/",
 };
 export const quoteActions = {
 	agentTools: ["read_quote"],

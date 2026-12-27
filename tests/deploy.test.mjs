@@ -11,13 +11,21 @@ test("Pages publishes only a verified reviewed main build with isolated deployme
 		"merge_commit_sha",
 		"conclusion",
 		"npm run build:pages",
-		"path: release/checkout",
+		"path: release/",
 		"pages: write",
 		"id-token: write",
 		"needs: build",
 		"github-pages",
 	])
 		assert.ok(workflow.includes(text), text);
+	assert.deepEqual(
+		workflow
+			.split("\n")
+			.map((line) => line.trim())
+			.filter((line) => line.startsWith("path:")),
+		["path: release/"],
+	);
+	assert.equal(workflow.match(/actions\/upload-pages-artifact@/g)?.length, 1);
 	assert.doesNotMatch(
 		workflow,
 		/secrets\.|pull_request_target|contents: write|pull_request:|\.env/,
@@ -37,7 +45,7 @@ test("release notes identify both addresses and the shared trust boundary", asyn
 		"docs/submission-checklist.md",
 	]) {
 		const text = await readFile(file, "utf8");
-		for (const path of ["zerocut/", "zerocut-merchant/"])
+		for (const path of ["zerocut/", "zerocut/merchant/"])
 			assert.ok(text.includes("https://rockaneroll.github.io/" + path), file);
 	}
 	const policy = await readFile("docs/peers.md", "utf8");

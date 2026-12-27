@@ -10,13 +10,15 @@ import { buildPages } from "../scripts/pages.mjs";
 
 const origin = "https://rockaneroll.github.io";
 const home = origin + "/zerocut/",
-	shop = origin + "/zerocut-merchant/";
+	shop = home + "merchant/";
 const target = shop + "shop_oak_pine";
 async function pair(t) {
 	const tmp = await mkdtemp(join(tmpdir(), "pages-"));
 	t.after(() => rm(tmp, { recursive: true, force: true }));
 	const output = join(tmp, "pair");
 	const folders = await buildPages(output);
+	assert.equal(folders.checkout, output);
+	assert.equal(folders.merchant, join(output, "merchant"));
 	await assert.rejects(buildPages(output));
 	return folders;
 }
@@ -51,7 +53,10 @@ test("Pages binds exactly one site path and emits two complete static policies",
 			origin + "/shop_oak_pine",
 			shop + "shop_other",
 			home + "shop_oak_pine",
-			shop + "../zerocut-merchant/shop_oak_pine",
+			shop + "../merchant/shop_oak_pine",
+			origin + "/other/shop_oak_pine",
+			home + "another/shop_oak_pine",
+			home + "merchant/private/shop_oak_pine",
 			shop + "%73hop_oak_pine",
 			target + "?",
 			target + "#ok",
@@ -91,7 +96,7 @@ async function browser(t, width) {
 	let changed;
 	await p.context().route("**/*", async (r) => {
 		const url = r.request().url(),
-			prefix = url.startsWith(home) ? home : shop;
+			prefix = url.startsWith(shop) ? shop : home;
 		if (!url.startsWith(prefix)) {
 			errors.push("unexpected destination");
 			return r.abort();
@@ -99,8 +104,8 @@ async function browser(t, width) {
 		const name = url.slice(prefix.length).split("?")[0] || "index.html";
 		if (
 			prefix === shop &&
-			p.url().startsWith(home) &&
-			r.request().resourceType() === "fetch"
+			r.request().resourceType() === "fetch" &&
+			p.url().split(/[?#]/)[0] === home
 		) {
 			visits.push(name);
 			for (const key of ["authorization", "cookie", "referer", "x-api-key"])
@@ -142,6 +147,12 @@ for (const width of [390, 768, 1280])
 			await p.click("#run");
 			await p.waitForSelector("#receipt:enabled");
 			assert.ok(await p.isVisible("#stamp"));
+			assert.equal(
+				await p
+					.locator("#studioLink")
+					.evaluate((a) => a.getClientRects().length),
+				1,
+			);
 			await p.click("#studioLink");
 			assert.equal(p.url(), shop);
 			await p.waitForSelector("#checkout:visible");
@@ -369,4 +380,85 @@ test("a studio model cannot replace verified financial terms after a read", asyn
 	assert.equal(n, 2);
 	assert.match(await p.innerText("#terms"), /13\.75.*Free cancellation/);
 	assert.doesNotMatch(await p.innerText("#terms"), /999|no refunds/i);
+});
+test("one artifact keeps each network, asset policy and link map within its directory", async (t) => {
+	const { checkout, merchant } = await pair(t);
+	for (const [dir, url, names] of [
+		[checkout, home, ["dowhat", "ember", "arena", "karpak"]],
+		[merchant, shop, ["shop_oak_pine"]],
+	]) {
+		const load = async (file) =>
+			JSON.parse(await readFile(join(dir, file), "utf8"));
+		const site = validateManifest(await load("agent-manifest.json"));
+		assert.deepEqual(
+			site.networks.map((n) => n.name),
+			names,
+		);
+		for (const ref of site.networks) {
+			const node = await load(ref.hocon);
+			assert.equal(node.tools[0].name, ref.front_man);
+			assert.equal(node.metadata.description, ref.description);
+		}
+		const files = (await readdir(dir)).filter((f) =>
+			f.endsWith(".network.json"),
+		);
+		assert.deepEqual(
+			files.sort(),
+			names.map((name) => name + ".network.json").sort(),
+		);
+		const links = await load("links.json");
+		assert.deepEqual(
+			links.networks,
+			dir === merchant ? {} : { dowhat: { merchant: target } },
+		);
+		const html = await readFile(join(dir, "index.html"), "utf8");
+		const scripts = html.match(/script-src ([^;]+)/)[1].split(" ");
+		assert.ok(scripts.includes(url + "entry.js"));
+		assert.ok(
+			scripts.every(
+				(src) =>
+					src.startsWith(url) &&
+					src.endsWith(".js") &&
+					(dir !== checkout || !src.startsWith(shop)),
+			),
+		);
+		const destinations = html.match(/connect-src ([^"]+)/)[1].split(" ");
+		assert.ok(destinations.includes(url + "agent-manifest.json"));
+		assert.ok(!destinations.includes(home) && !destinations.includes(shop));
+		if (dir === checkout)
+			assert.deepEqual(
+				destinations.filter((dest) => dest.startsWith(shop)).sort(),
+				["agent-manifest.json", "pricing.json", "shop_oak_pine.network.json"]
+					.map((file) => shop + file)
+					.sort(),
+			);
+	}
+});
+test("a sibling document cannot import the nested offer or impersonate the studio opener", async (t) => {
+	const { p, errors } = await browser(t, 768);
+	const sibling = home + "other.html";
+	await p.route(sibling, (r) =>
+		r.fulfill({ contentType: "text/html", body: "<title>Sibling</title>" }),
+	);
+	await p.goto(sibling);
+	const result = await p.evaluate(async (home) => {
+		const { approvedMerchant } = await import("./peer.js");
+		let granted = false;
+		try {
+			await approvedMerchant();
+			granted = true;
+		} catch {}
+		const messages = [];
+		window.addEventListener("message", (e) => messages.push(e.data));
+		const child = window.open(home);
+		await new Promise((resolve) => {
+			child.onload = resolve;
+			setTimeout(resolve, 1000);
+		});
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		child.close();
+		return { granted, messages };
+	}, home);
+	assert.deepEqual(result, { granted: false, messages: [] });
+	assert.deepEqual(errors, []);
 });

@@ -262,7 +262,7 @@ function studioOpener(source: MessageEventSource | null, origin: string) {
 			source === window.opener &&
 			source !== window &&
 			window.opener.location.href === pages.merchant &&
-			new URL(".", location.href).href === pages.checkout
+			location.origin + location.pathname === pages.checkout
 		);
 	} catch {
 		return false;

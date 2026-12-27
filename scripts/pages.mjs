@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { discover, pages, quoteActions, router } from "../src/discovery.ts";
 import { merchantQuote, studio } from "../src/peer.ts";
@@ -11,20 +11,34 @@ const save = (dir, name, value) =>
 
 async function protect(folder, site) {
 	const checkout = site === pages.checkout;
-	const peers = checkout
-		? " " + pages.merchant + " https://api.anthropic.com https://openrouter.ai"
-		: "";
-	const policy =
-		"default-src 'none'; base-uri 'none'; object-src 'none'; script-src " +
-		site +
-		"; style-src " +
-		site +
-		"; img-src " +
-		site +
-		" data:; form-action 'none'; connect-src " +
-		site +
-		peers +
-		" https://api.openai.com";
+	// A directory-wide checkout policy would also allow every nested studio asset.
+	const files = (await readdir(folder, { recursive: true }))
+		.map((file) => file.replaceAll("\\", "/"))
+		.filter((file) => !file.startsWith("merchant/"))
+		.sort();
+	const assets = (extension) =>
+		files.filter((file) => file.endsWith(extension)).map((file) => site + file);
+	const connect = [...assets(".json"), "https://api.openai.com"];
+	if (checkout)
+		connect.push(
+			...[
+				"agent-manifest.json",
+				studio.id + ".network.json",
+				"pricing.json",
+			].map((file) => pages.merchant + file),
+			"https://api.anthropic.com",
+			"https://openrouter.ai",
+		);
+	const policy = [
+		"default-src 'none'",
+		"base-uri 'none'",
+		"object-src 'none'",
+		"script-src " + assets(".js").join(" "),
+		"style-src " + site + "style.css",
+		"img-src data: " + assets(".svg").join(" "),
+		"form-action 'none'",
+		"connect-src " + connect.join(" "),
+	].join("; ");
 	const markup = (await read(folder, "index.html"))
 		.replace(
 			'<meta charset="utf-8">',
@@ -51,7 +65,7 @@ async function protect(folder, site) {
 	await rm(join(folder, "_headers"));
 }
 export async function buildPages(dir) {
-	const checkout = join(dir, "checkout"),
+	const checkout = dir,
 		merchant = join(dir, "merchant");
 	await mkdir(dir);
 	try {
