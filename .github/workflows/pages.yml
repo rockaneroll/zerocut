@@ -1,0 +1,51 @@
+name: Publish checkout
+on: workflow_dispatch
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+concurrency: checkout-pages
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'rockaneroll/zerocut'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Require a verified main commit and a successful reviewed build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$api/commits/main" --jq 'select(.commit.verification.verified and .author.login=="rockaneroll") | .sha')" = "$GITHUB_SHA"
+          head=$(gh api "$api/commits/$GITHUB_SHA/pulls" --jq '.[] | select(.base.ref=="main" and .merged_at) | [.merge_commit_sha, .head.sha] | @tsv' | awk -v sha="$GITHUB_SHA" '$1==sha {print $2}')
+          test -n "$head"
+          tree=$(gh api "$api/commits/$GITHUB_SHA" --jq .commit.tree.sha)
+          test -n "$tree"
+          test "$(gh api "$api/commits/$head" --jq 'select(.commit.verification.verified and .author.login=="rockaneroll" and .committer.login=="rockaneroll") | .commit.tree.sha')" = "$tree"
+          gh api "$api/commits/$head" --jq .commit.message | grep -Fx "Reviewed-tree: $tree"
+          gh api "$api/commits/$head/check-runs" --jq '.check_runs[] | select(.app.slug=="github-actions" and .name=="check") | .conclusion' | grep -Fx success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci && npm run build:pages
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          path: release/checkout
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish checkout
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

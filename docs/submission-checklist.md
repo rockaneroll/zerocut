@@ -19,13 +19,14 @@ npm run preflight
 
 ## Owner approvals and public verification
 
-- [ ] Approve permanent public repository access. Verify the source, license and quickstart from a signed-out browser.
-- [ ] Approve a static host and HTTPS domain. Rerun local preflight and use the [two-site packaging command](peers.md) with the approved origins. Verify the manifest, link map and [header policy](../public/_headers) agree. Deploy only the reviewed checkout and merchant folders at their respective roots on hosts that apply `_headers` or configure equivalent response headers.
-- [ ] Open the public URL in a fresh browser. Check that HTML, scripts, CSS, SVG and JSON have the correct media types. Check wildcard CORS on the manifest, links and networks. Verify CSP permits the intended peer and router origins and blocks other destinations.
-- [ ] Set `PUBLIC_URL` to the final HTTPS checkout URL. Run the same checker from a clean shell without provider keys. Omit `--local-site` for the public check. Review the full result before submission. A live provider test needs separate approval and may incur charges.
+- [ ] Check the public [source](https://github.com/rockaneroll/zerocut), Apache license and quickstart while signed out.
+- [ ] Compare both GitHub Pages artifacts with the reviewed build. Test [checkout](https://rockaneroll.github.io/zerocut/) and [Oak & Pine](https://rockaneroll.github.io/zerocut-merchant/) at 390, 768 and 1280 pixels, including both directions, changed quotes and simulated receipts. Follow the [shared-origin checks](peers.md).
+- [ ] Verify HTTPS, media types, wildcard CORS on each public JSON file, the early CSP and referrer policy. Check console errors and failed requests.
+- [ ] Run both public checks from a clean shell without provider keys. Record the exact results, including any skipped model checks. Keep paid tests separate.
 
 ```sh
-node "$AGENTIC_WEB_DIR/conformance/check_site.mjs" "$PUBLIC_URL"
+node "$AGENTIC_WEB_DIR/conformance/check_site.mjs" https://rockaneroll.github.io/zerocut/
+node "$AGENTIC_WEB_DIR/conformance/check_site.mjs" https://rockaneroll.github.io/zerocut-merchant/
 ```
 
 - [ ] After approval, make the video public on YouTube and test playback while signed out. Include the video link, at least one screenshot and the community tool `zerocut-init` in the [challenge submission](https://cognizant-agenticweb.devpost.com/rules).

@@ -13,7 +13,7 @@ Start [both sites](../README.md) without a key.
 | 0:49 | Cancel. | A model-driven concierge can propose. Only I can confirm. |
 | 0:57 | Send “Dinner only tomorrow at 7 pm under $45”. Confirm. | Dinner costs $38.00. |
 | 1:05 | In **Merchant Builder**, enter Oak & Pine, Local service, 13.75. | Six files describe this offer. |
-| 1:14 | Open the studio site. | Merchants publish prices independently. |
+| 1:14 | Return to **Live Checkout**. Follow **Visit Oak & Pine** from [checkout](https://rockaneroll.github.io/zerocut/) to the [studio](https://rockaneroll.github.io/zerocut-merchant/). Locally, open `http://127.0.0.1:4174/`. | Merchants publish prices independently. |
 | 1:22 | Select **Pair with dinner**, then **Connect merchant**. | Three public files verify the terms. |
 | 1:30 | Send “Dinner and a service under $55, free cancellation”. | A new mandate protects this basket. |
 | 1:40 | Confirm. | Merchants keep $51.75. No money moved. |

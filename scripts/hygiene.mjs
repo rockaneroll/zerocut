@@ -13,6 +13,7 @@ const roots = new Set([
 	"package-lock.json",
 	"tsconfig.json",
 	".github/workflows/check.yml",
+	".github/workflows/pages.yml",
 ]);
 const source =
 	/^(?:(?:src|tests|scripts|bin)\/(?:[\w-]+\/)*[\w.-]+\.(?:mjs|ts)|docs\/[\w-]+\.md|public\/(?:_headers|[\w.-]+\.(?:css|html|svg|json)))$/;

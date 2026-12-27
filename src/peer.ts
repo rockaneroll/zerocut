@@ -1,5 +1,7 @@
 import {
 	binding,
+	pages,
+	router,
 	exact,
 	loopback,
 	validateManifest,
@@ -75,7 +77,11 @@ export async function merchantQuote(
 		(expected && expected !== ref.name)
 	)
 		throw Error("Unknown merchant");
-	const node = validateNetwork(ref, await load(ref.hocon.slice(2)));
+	const node = validateNetwork(
+		ref,
+		await load(ref.hocon.slice(2)),
+		exact(site.llm_router, router),
+	);
 	const merchant = node.metadata.merchant;
 	if (!merchant || merchant.name !== site.brand) throw Error("Invalid quote");
 	const pricing = await load("pricing.json");
@@ -96,7 +102,13 @@ export async function merchantQuote(
 export async function approvedMerchant() {
 	const site = validateManifest(await local("agent-manifest.json"));
 	const peer = binding(site, await local("links.json"));
-	if (!canContact(peer.origin, site.allowed_peers))
+	if (location.origin === pages.origin) {
+		if (
+			new URL(".", location.href).href !== pages.checkout ||
+			peer.merchant !== pages.merchant + studio.id
+		)
+			throw Error("Invalid site");
+	} else if (!canContact(peer.origin, site.allowed_peers))
 		throw Error("Invalid origin");
 	return peer;
 }
@@ -114,7 +126,7 @@ export async function loadPeer(target: string) {
 	const peer = await approvedMerchant();
 	if (target !== peer.merchant) throw Error("Unapproved peer");
 	const quote = await merchantQuote(
-		(file) => jsonResource(new URL(file, peer.origin)),
+		(file) => jsonResource(new URL(file, peer.merchant)),
 		peer.name,
 	);
 	if (peer.name === studio.id && !exact(quote, studio))

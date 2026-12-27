@@ -1,0 +1,336 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { chromium } from "playwright";
+import { kit } from "../src/builder.ts";
+import { binding, validateManifest } from "../src/discovery.ts";
+import { buildPages } from "../scripts/pages.mjs";
+
+const origin = "https://rockaneroll.github.io";
+const home = origin + "/zerocut/",
+	shop = origin + "/zerocut-merchant/";
+const target = shop + "shop_oak_pine";
+async function pair(t) {
+	const tmp = await mkdtemp(join(tmpdir(), "pages-"));
+	t.after(() => rm(tmp, { recursive: true, force: true }));
+	const output = join(tmp, "pair");
+	const folders = await buildPages(output);
+	await assert.rejects(buildPages(output));
+	return folders;
+}
+test("Pages binds exactly one site path and emits two complete static policies", async (t) => {
+	const { checkout, merchant } = await pair(t);
+	for (const folder of [checkout, merchant]) {
+		const html = await readFile(join(folder, "index.html"), "utf8");
+		assert.match(
+			html,
+			/<meta http-equiv="Content-Security-Policy" content="default-src 'none';/,
+		);
+		assert.match(html, /<body hidden>/);
+		assert.match(html, /<meta name="referrer" content="no-referrer">/);
+		assert.ok(
+			html.indexOf("Content-Security-Policy") <
+				html.search(/<(link|script|img)\b/),
+		);
+		assert.doesNotMatch(
+			html,
+			/unsafe-|frame-ancestors|127\.0\.0\.1|localhost|\{\{/,
+		);
+		assert.ok(!(await readdir(folder)).includes("_headers"));
+		const manifest = validateManifest(
+			JSON.parse(await readFile(join(folder, "agent-manifest.json"))),
+		);
+		assert.ok(manifest.llm_router.byok_router);
+		if (folder === merchant) continue;
+		const links = JSON.parse(await readFile(join(folder, "links.json")));
+		assert.equal(binding(manifest, links).merchant, target);
+		for (const merchant of [
+			"",
+			origin + "/shop_oak_pine",
+			shop + "shop_other",
+			home + "shop_oak_pine",
+			shop + "../zerocut-merchant/shop_oak_pine",
+			shop + "%73hop_oak_pine",
+			target + "?",
+			target + "#ok",
+			"https://other.example/shop_oak_pine",
+		]) {
+			assert.throws(() =>
+				binding(manifest, { version: 1, networks: { dowhat: { merchant } } }),
+			);
+		}
+	}
+});
+const types = {
+	html: "text/html",
+	json: "application/json",
+	css: "text/css",
+	js: "text/javascript",
+	svg: "image/svg+xml",
+};
+async function browser(t, width) {
+	const { checkout, merchant } = await pair(t);
+	const b = await chromium.launch();
+	t.after(() => b.close());
+	const p = await b.newPage({
+		viewport: { width, height: 844 },
+		reducedMotion: "reduce",
+	});
+	p.setDefaultTimeout(4500);
+	const errors = [],
+		visits = [];
+	p.on("console", (m) => {
+		if (m.type() === "error") errors.push(m.text());
+	});
+	p.on("pageerror", (e) => errors.push(e.message));
+	p.on("response", (r) => {
+		if (!r.ok()) errors.push(r.url());
+	});
+	let changed;
+	await p.context().route("**/*", async (r) => {
+		const url = r.request().url(),
+			prefix = url.startsWith(home) ? home : shop;
+		if (!url.startsWith(prefix)) {
+			errors.push("unexpected destination");
+			return r.abort();
+		}
+		const name = url.slice(prefix.length).split("?")[0] || "index.html";
+		if (
+			prefix === shop &&
+			p.url().startsWith(home) &&
+			r.request().resourceType() === "fetch"
+		) {
+			visits.push(name);
+			for (const key of ["authorization", "cookie", "referer", "x-api-key"])
+				assert.ok(!r.request().headers()[key]);
+		}
+		const body =
+			(prefix === shop && changed?.[name]) ||
+			(await readFile(join(prefix === home ? checkout : merchant, name)));
+		await r.fulfill({
+			body,
+			contentType: types[name.split(".").at(-1)],
+			headers: { "access-control-allow-origin": "*" },
+		});
+	});
+	return {
+		p,
+		errors,
+		visits,
+		replace: (terms) => {
+			changed =
+				terms &&
+				kit({
+					name: "Oak & Pine",
+					category: "service",
+					price: "13.75",
+					cancellation: "free",
+					...terms,
+				});
+		},
+	};
+}
+for (const width of [390, 768, 1280])
+	test(
+		"Pages checkout, bidirectional navigation, decline and recovery at " +
+			width,
+		async (t) => {
+			const { p, errors, visits, replace } = await browser(t, width);
+			await p.goto(home);
+			await p.click("#run");
+			await p.waitForSelector("#receipt:enabled");
+			assert.ok(await p.isVisible("#stamp"));
+			await p.click("#studioLink");
+			assert.equal(p.url(), shop);
+			await p.waitForSelector("#checkout:visible");
+			assert.ok(await p.isVisible("#checkout"));
+			assert.ok(
+				await p.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
+			);
+			await p.click("#checkout");
+			assert.equal(p.url(), home + "?merchant=shop_oak_pine");
+			await p.waitForSelector("#builder:visible");
+			assert.equal(await p.inputValue("#peerURL"), target);
+			assert.ok(!(await p.isEditable("#peerURL")));
+			await p.click("#demoTab");
+			await p.click("#builderTab");
+			await p.click("#approved");
+			for (const url of [
+				home + "shop_oak_pine",
+				origin + "/shop_oak_pine",
+				target + "#wrong",
+				"https://other.example/shop_oak_pine",
+			]) {
+				await p.fill("#peerURL", url);
+				await p.click("#connect");
+				await p.waitForSelector("#peerError:visible");
+			}
+			assert.deepEqual(visits, []);
+			await p.fill("#peerURL", target);
+			for (const terms of [{ price: "14.00" }, { cancellation: "none" }]) {
+				replace(terms);
+				await p.click("#connect");
+				await p.waitForSelector("#connect:enabled");
+				assert.match(await p.innerText("#peerError"), /changed|terms/i);
+				assert.ok(await p.isDisabled("#receipt"));
+				assert.ok(!(await p.isVisible("#selected")));
+			}
+			replace();
+			await p.click("#connect");
+			await p.waitForSelector("#selected:visible");
+			await p.click("#run");
+			await p.waitForSelector("#receipt:enabled");
+			assert.deepEqual(
+				visits,
+				Array(3)
+					.fill([
+						"agent-manifest.json",
+						"shop_oak_pine.network.json",
+						"pricing.json",
+					])
+					.flat(),
+			);
+			assert.match(await p.innerText("#direct"), /\$51\.75/);
+			assert.ok(
+				await p.evaluate(
+					() => document.documentElement.scrollWidth <= innerWidth,
+				),
+			);
+			assert.deepEqual(errors, []);
+		},
+	);
+test("studio reads verified terms locally and returns a grounded tool result only with opt-in", async (t) => {
+	const { p, errors } = await browser(t, 390);
+	await p.goto(shop);
+	await p.click("#askStudio");
+	await p.fill("#question", "What does it cost?");
+	await p.click("#answer");
+	await p.waitForSelector("#answer:enabled");
+	await p.waitForSelector("#terms:visible");
+	assert.match(await p.innerText("#terms"), /13\.75/);
+	const requests = [];
+	await p.route("https://api.openai.com/v1/chat/completions", (r) => {
+		const req = r.request().postDataJSON();
+		requests.push(req);
+		const message =
+			requests.length === 1
+				? {
+						tool_calls: [
+							{
+								id: "read_1",
+								type: "function",
+								function: { name: "read_quote", arguments: "{}" },
+							},
+						],
+					}
+				: { content: "Free cancellation." };
+		return r.fulfill({ json: { choices: [{ message }] } });
+	});
+	await p.fill("#studioKey", crypto.randomUUID());
+	await p.click("#useKey");
+	await p.fill("#question", "Can I cancel?");
+	await p.click("#answer");
+	await p.waitForSelector("#terms:text('Free cancellation.')");
+	assert.equal(requests.length, 2);
+	assert.match(requests[1].messages.at(-1).content, /1375/);
+	assert.equal(await p.inputValue("#studioKey"), "");
+	assert.deepEqual(errors, []);
+});
+test("Pages never exposes interactive content in a frame or answers unsolicited messages", async (t) => {
+	const { p, errors } = await browser(t, 768);
+	await p.goto(home);
+	const answers = await p.evaluate(async () => {
+		const replies = [];
+		window.addEventListener("message", (e) => {
+			if (e.data.result) replies.push(e.data.id);
+		});
+		const data = { name: "zerocut_night_out", input: {}, id: "guess" };
+		window.postMessage(data, location.origin);
+		window.dispatchEvent(
+			new MessageEvent("message", {
+				source: window,
+				origin: location.origin,
+				data,
+			}),
+		);
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		return replies;
+	});
+	assert.deepEqual(answers, []);
+	await p.route(origin + "/sibling/", (r) =>
+		r.fulfill({
+			contentType: "text/html",
+			body:
+				'<iframe src="' +
+				home +
+				'"></iframe><iframe src="' +
+				shop +
+				'"></iframe>',
+		}),
+	);
+	await p.goto(origin + "/sibling/");
+	assert.equal(p.frames().length, 3);
+	for (const frame of p.frames().slice(1))
+		assert.equal(await frame.locator("body").isVisible(), false);
+	assert.deepEqual(errors, []);
+});
+test("only the approved studio opener can use the checkout's one-time request ID", async (t) => {
+	const { p, errors } = await browser(t, 768);
+	await p.goto(shop);
+	const messages = await p.evaluate(async (home) => {
+		const replies = [];
+		let child;
+		await new Promise((resolve, reject) => {
+			const timeout = setTimeout(() => reject(Error("No reply")), 3500);
+			window.onmessage = (e) => {
+				if (e.origin !== location.origin || e.source !== child) return;
+				if (e.data.challenge) {
+					const call = { id: e.data.challenge, input: {}, name: e.data.name };
+					child.postMessage({ ...call, id: "wrong" }, location.origin);
+					child.postMessage(call, location.origin);
+				} else if (e.data.result) {
+					replies.push([e.data.id === "wrong", e.data.result.verified]);
+					child.postMessage(
+						{ id: e.data.id, input: {}, name: "zerocut_night_out" },
+						location.origin,
+					);
+					clearTimeout(timeout);
+					setTimeout(resolve, 300);
+				}
+			};
+			child = window.open(home);
+		});
+		child.close();
+		return replies;
+	}, home);
+	assert.deepEqual(messages, [[false, true]]);
+	assert.deepEqual(errors, []);
+});
+test("studio refuses ungrounded text and verifies its own listing before any provider call", async (t) => {
+	const { p, replace } = await browser(t, 768);
+	await p.goto(shop);
+	await p.click("#askStudio");
+	let requests = 0;
+	await p.route("https://api.openai.com/v1/chat/completions", (r) => {
+		requests++;
+		return r.fulfill({
+			json: { choices: [{ message: { content: "The price is $999." } }] },
+		});
+	});
+	await p.fill("#studioKey", crypto.randomUUID());
+	await p.click("#useKey");
+	await p.fill("#question", "What is the price?");
+	await p.click("#answer");
+	await p.waitForSelector("#answer:enabled");
+	assert.doesNotMatch(await p.innerText("#terms"), /999/);
+	assert.equal(requests, 1);
+	replace({ price: "17.50" });
+	await p.click("#answer");
+	await p.waitForSelector("#answer:enabled");
+	assert.match(await p.innerText("#terms"), /unavailable/);
+	assert.equal(requests, 1);
+});

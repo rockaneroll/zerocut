@@ -12,7 +12,7 @@ const read = (path) => readFile(path, "utf8");
 const load = (folder) => async (file) =>
 	JSON.parse(await read(join(folder, file)));
 
-async function storefront(folder, home) {
+export async function storefront(folder, home) {
 	const files = kit({
 		name: studio.name,
 		category: studio.category,

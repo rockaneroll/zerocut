@@ -7,7 +7,7 @@ import {
 	type Observer,
 } from "./runtime.ts";
 import { money } from "./receipts.ts";
-import { modelProblem, type Client } from "./model.ts";
+import { parse, modelProblem, type Client } from "./model.ts";
 
 type Proposal = Awaited<ReturnType<typeof evaluate>>;
 function approve({ bill, terms, id }: Proposal) {
@@ -46,54 +46,6 @@ type Message = {
 	tool_call_id?: string;
 	tool_calls?: unknown;
 };
-type Reply = { content?: unknown; tool_calls?: unknown };
-function parse(data: unknown, messages: boolean) {
-	const result = data as {
-		choices?: { message: Reply }[];
-		content?: {
-			type: string;
-			id?: string;
-			name?: string;
-			input?: unknown;
-			text?: string;
-		}[];
-	};
-	if (messages) {
-		if (!Array.isArray(result.content)) throw Error();
-		const calls = result.content.filter((x) => x.type === "tool_use");
-		const first = calls[0];
-		if (calls.length > 1) throw Error();
-		return {
-			text: result.content.find((x) => x.type === "text")?.text,
-			call: first && { id: first.id, name: first.name, args: first.input },
-			assistant: { role: "assistant", content: result.content },
-		};
-	}
-	const reply = result.choices?.[0]?.message;
-	if (!reply) throw Error();
-	const calls = reply.tool_calls;
-	if (calls != null && (!Array.isArray(calls) || calls.length > 1))
-		throw Error();
-	const first = Array.isArray(calls) ? calls[0] : undefined;
-	if (
-		first &&
-		(first.type !== "function" || typeof first.function?.arguments !== "string")
-	)
-		throw Error();
-	return {
-		text: reply.content,
-		call: first && {
-			id: first.id,
-			name: first.function.name,
-			args: JSON.parse(first.function.arguments),
-		},
-		assistant: {
-			role: "assistant",
-			content: reply.content ?? null,
-			tool_calls: calls,
-		},
-	};
-}
 export async function concierge(
 	text: string,
 	client: Client | undefined,
