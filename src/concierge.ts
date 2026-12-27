@@ -5,61 +5,16 @@ import {
 	evaluate,
 	type Authorization,
 	type Observer,
-	type Controls,
 } from "./runtime.ts";
 import { money } from "./receipts.ts";
 import type { Client } from "./model.ts";
-
-export function requestLimits(text: string, current: Controls) {
-	const walks: number[] = [];
-	const amounts: number[] = [];
-	const rest = text
-		.replace(/\b(1,000|\d+)\s*(?:m|met(?:er|re)s?)\b/gi, (_, n: string) => {
-			walks.push(Number(n.replace(",", "")));
-			return " ";
-		})
-		.replace(/\b3[ -]hours?\b/gi, " ")
-		.replace(
-			/(?:\$\s*|\b(?:under|budget(?: of)?|usd)\s+\$?)(\d+(?:\.\d+)?)\b|\b(\d+(?:\.\d+)?)\s*(?:USD|dollars?)\b/gi,
-			(_, prefix: string, suffix: string) => {
-				amounts.push(Number(prefix ?? suffix) * 100);
-				return " ";
-			},
-		);
-	const cap = amounts[0] ?? current.cap;
-	const maxDistanceMeters = walks[0] ?? current.maxDistanceMeters;
-	if (
-		/[\d$]/.test(rest) ||
-		amounts.length > 1 ||
-		walks.length > 1 ||
-		![4500, 6000, 8000].includes(cap) ||
-		![250, 500, 1000].includes(maxDistanceMeters)
-	)
-		return;
-	const requireFree =
-		/\b(?:no|avoid|reject|without|not)\b[^.,]*non[- ]?refundable|\b(?:free cancellation|refunds?) (?:is )?(?:required|mandatory|not optional)\b/i.test(
-			text,
-		);
-	const optional =
-		/\b(?:free )?cancellation (?:is )?optional\b|\bnon[- ]?refundable (?:is )?(?:ok|fine|acceptable|allowed)\b/i.test(
-			text,
-		);
-	const cancellation = requireFree
-		? "free"
-		: optional
-			? "optional"
-			: /cancellation|refundable/i.test(text)
-				? "free"
-				: current.cancellation;
-	return { cap, maxDistanceMeters, cancellation };
-}
 
 type Proposal = Awaited<ReturnType<typeof evaluate>>;
 function approve({ bill, terms, id }: Proposal) {
 	const dialog = document.getElementById("approval") as HTMLDialogElement;
 	const info = document.getElementById("proposal") as HTMLElement;
 	info.textContent = [
-		bill.restaurant + " + " + bill.merchant,
+		bill.restaurant + (bill.merchant ? " + " + bill.merchant : ""),
 		money(terms.total) +
 			" total · " +
 			terms.distanceMeters +
@@ -230,7 +185,10 @@ export async function concierge(
 				output = { delegated: true };
 				break;
 			case "read_offers":
-				output = { dinner, first, alternative };
+				output =
+					auth.plan.items.length === 1
+						? { dinner }
+						: { dinner, first, alternative };
 				break;
 			case "evaluate_offers": {
 				const { bill, conflict } = await review();
@@ -260,7 +218,7 @@ export async function concierge(
 	const fallback = await review();
 	return (
 		"Model unavailable or invalid action. Local simulation found " +
-		fallback.bill.merchant +
+		(fallback.bill.merchant || fallback.bill.restaurant) +
 		" at " +
 		money(fallback.terms.total) +
 		". No booking. Use Run demo to simulate checkout."

@@ -23,7 +23,7 @@ Open `http://127.0.0.1:4173` and select **Run demo**. This one-click simulation 
 
 In **Ask DoWhat**, enter “Dinner and a print workshop tonight, under $60, free cancellation, within 500 m” and select **Send**. With no key, the browser runs a labeled local simulation. Review the merchant, total and terms. Choose **Confirm booking** to complete the simulation or cancel to leave the balance untouched.
 
-Requests use the selected basket and the checkout presets. Pick a strict cap of $45, $60 or $80 and a walking limit of 250, 500 or 1,000 m. Omitted limits keep their current values. Check the controls before confirming.
+Try “Dinner only, no workshop, tomorrow at 6:30 pm under $55.25” or “Dinner and a workshop under $55, within 350 m”. Read the proposed limits before sending. Dinner alone excludes the second item. To include another item, name the matching workshop, service or parking option. Requests accept today or tomorrow, local clock times, strict USD caps to the cent and walking limits in whole meters or equivalent kilometers. Tomorrow defaults to 7 PM. Plans last three hours. Omitted price, walking and cancellation limits keep the current control values. Ambiguous or unsupported shopping terms prompt clarification. **Run demo** always uses the two-item example with the current limits.
 
 For a model-driven concierge, open **Model (BYOK)** and save a trusted endpoint, model ID and key for this tab. **Send** shares your request, signed limits, published instructions and action results, including offer details, with the selected router. The model can read offers, ask the browser to evaluate them and propose a booking. Only you can confirm it. If the router fails before approval, a local comparison can still run without booking.
 

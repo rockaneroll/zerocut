@@ -22,6 +22,7 @@ export function renderBill(
 	selected?: Bill["category"],
 	bill?: Bill,
 	estimate = false,
+	single = false,
 ) {
 	for (const type of ["legacy", "direct"] as const) {
 		const article = document.getElementById(type) as HTMLElement;
@@ -37,16 +38,17 @@ export function renderBill(
 		const items = document.createElement("dl");
 		items.className = "lines";
 		line(items, "Set dinner", bill?.dinner, bill?.restaurant);
-		line(
-			items,
-			selected === "parking"
-				? "Parking"
-				: selected === "service"
-					? "Local service"
-					: "Print workshop",
-			bill?.second,
-			bill?.merchant,
-		);
+		if (!single)
+			line(
+				items,
+				selected === "parking"
+					? "Parking"
+					: selected === "service"
+						? "Local service"
+						: "Print workshop",
+				bill?.second,
+				bill?.merchant,
+			);
 		line(items, "Subtotal", bill?.subtotal);
 		line(items, "Platform fee", side?.fee);
 		const total = document.createElement("dl");

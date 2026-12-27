@@ -6,6 +6,7 @@ import {
 	type Terms,
 	type Violation,
 } from "./core/mandate.ts";
+import type { Intent } from "./intent.ts";
 import { comparison } from "./core/ledger.ts";
 import { session, verifyReceipt } from "./core/settlement.ts";
 import { local, canContact } from "./peer.ts";
@@ -39,13 +40,23 @@ export type Controls = {
 	maxDistanceMeters: number;
 };
 const defaults = { cap: 6000, cancellation: "free", maxDistanceMeters: 500 };
-export async function authorize(controls: Controls = defaults, peer?: Listing) {
+export async function authorize(
+	controls: Controls = defaults,
+	peer?: Listing,
+	draft?: Intent,
+) {
 	const s = await session();
 	const now = Math.floor(Date.now() / 1000);
+	const schedule = nightOut(now);
+	const starts = draft?.starts ?? schedule.starts;
 	const plan = {
-		...nightOut(now),
+		...schedule,
+		starts,
+		ends: starts + 10800,
 		...controls,
-		items: ["dinner", peer?.category === "parking" ? "parking" : "service"],
+		items: draft?.single
+			? ["dinner"]
+			: ["dinner", peer?.category === "parking" ? "parking" : "service"],
 	};
 	const mandate = await s.compile(plan);
 	if (!(await verifyMandate(s.holder, mandate)))
@@ -70,9 +81,9 @@ export function candidates(
 }
 function ledger(dinner: Listing, node: Listing) {
 	return {
-		...comparison(dinner.price, node.price),
+		...comparison(dinner.price, node === dinner ? 0 : node.price),
 		restaurant: dinner.name,
-		merchant: node.name,
+		merchant: node === dinner ? "" : node.name,
 		distance: node.distanceMeters,
 		category: node.category,
 		cancellation: node.cancellation,
@@ -114,24 +125,27 @@ export async function evaluate(
 	await emit({ kind: "discovery", catalog: structuredClone(catalog) });
 	await emit({ kind: "mandate", mandate: structuredClone(mandate) });
 	let conflict: Conflict = { decision: "NONE", violations: [] };
-	for (const node of [first, alternative]) {
+	const single = plan.items.length === 1;
+	for (const node of single ? [dinner] : [first, alternative]) {
 		if (conflict.violations.length)
 			await emit({ kind: "reroute", node: structuredClone(node) });
-		const fee = dinner.fee + node.fee;
+		const fee = dinner.fee + (single ? 0 : node.fee);
 		const { items, starts, ends, currency } = plan;
 		const terms: Terms = {
-			items: [items[0] ?? "dinner", node.category],
+			items: single ? ["dinner"] : [items[0] ?? "dinner", node.category],
 			starts,
 			ends,
 			currency,
 			restaurant: dinner.id,
 			node: node.id,
 			dinner: dinner.price,
-			...(node.category === "parking"
-				? { parking: node.price }
-				: { service: node.price }),
+			...(single
+				? {}
+				: node.category === "parking"
+					? { parking: node.price }
+					: { service: node.price }),
 			fee,
-			total: dinner.price + node.price + fee,
+			total: dinner.price + (single ? 0 : node.price) + fee,
 			cancellation: dinner.cancellation === "free" ? node.cancellation : "none",
 			distanceMeters: Math.max(dinner.distanceMeters, node.distanceMeters),
 			validFrom: now,
