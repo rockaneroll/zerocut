@@ -33,6 +33,7 @@ const status = el("startup");
 const detail = el("detail") as HTMLDialogElement;
 const { setSummary, client } = configure();
 const send = el("send") as HTMLButtonElement;
+const example = el("tryExample") as HTMLButtonElement;
 const requestInput = el("request") as HTMLInputElement;
 const reply = el("reply");
 
@@ -171,7 +172,11 @@ async function update(sign: boolean) {
 	const version = ++revision;
 	reset();
 	signed = undefined;
-	requestInput.disabled = send.disabled = trigger.disabled = true;
+	example.disabled =
+		requestInput.disabled =
+		send.disabled =
+		trigger.disabled =
+			true;
 	if (!ready) {
 		el("problem").hidden = false;
 		return;
@@ -194,7 +199,11 @@ async function update(sign: boolean) {
 		if (version === revision) status.textContent = "No active mandate";
 	} finally {
 		if (version === revision)
-			requestInput.disabled = send.disabled = trigger.disabled = false;
+			example.disabled =
+				requestInput.disabled =
+				send.disabled =
+				trigger.disabled =
+					false;
 	}
 }
 merchantBuilder((next) => {
@@ -224,6 +233,7 @@ try {
 function busy(value: boolean) {
 	for (const input of [
 		trigger,
+		example,
 		send,
 		requestInput,
 		el("settings") as HTMLButtonElement,
@@ -254,6 +264,16 @@ function describe(d: Intent) {
 			(d.cancellation === "free" ? "required" : "optional"),
 	].join(" · ");
 }
+example.onclick = () => {
+	requestInput.value =
+		"Dinner and " +
+		(category() === "parking" ? "parking" : "a " + category()) +
+		" tomorrow at 7 pm under $55, free cancellation, within 400 m";
+	requestInput.dispatchEvent(new Event("input"));
+	requestInput.focus();
+	requestInput.setSelectionRange(0, 0);
+	requestInput.scrollLeft = 0;
+};
 let preview: Intent | string = "";
 requestInput.oninput = () => {
 	if (!ready) return;

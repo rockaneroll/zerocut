@@ -44,7 +44,14 @@ export async function serve(
 			);
 			const type = mime[extname(file)];
 			if (!file.startsWith(root + sep) || !type) throw Error("Missing");
-			const data = await readFile(file);
+			let data = await readFile(file);
+			if (!production && file === resolve(root, "index.html")) {
+				data = Buffer.from(
+					data
+						.toString()
+						.replace('<html lang="en">', '<html lang="en" data-local-preview>'),
+				);
+			}
 			res.writeHead(200, {
 				"Content-Type": type + "; charset=utf-8",
 				...headers,

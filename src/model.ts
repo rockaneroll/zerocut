@@ -1,4 +1,4 @@
-import { router } from "./discovery.ts";
+import { loopback, router } from "./discovery.ts";
 const bases = {
 	chat: router.byok_router,
 	messages: "https://api.anthropic.com/v1",
@@ -15,6 +15,32 @@ export type Client = {
 	messages: boolean;
 	ask: (payload: object) => Promise<unknown>;
 };
+class ProviderError extends Error {}
+function statusMessage(status: number) {
+	switch (status) {
+		case 401:
+			return "Authentication failed. Check the provider key.";
+		case 403:
+			return "Access denied. Check model permissions.";
+		case 404:
+			return "Model or endpoint not found. Check the model ID and URL.";
+		case 400:
+		case 422:
+			return "The provider rejected this request. Check the model and tool support.";
+		case 429:
+			return "Rate or quota limit reached. Check usage before retrying.";
+		default:
+			return status >= 500
+				? "Provider service temporarily unavailable."
+				: "Provider rejected this request.";
+	}
+}
+export function modelProblem(error: unknown) {
+	if (error instanceof ProviderError) return error.message;
+	if (error instanceof DOMException && error.name === "TimeoutError")
+		return "The provider timed out after 10 seconds.";
+	return "Invalid model response or unsupported action.";
+}
 async function query(current: Profile, payload: object, cancel?: AbortSignal) {
 	const headers = new Headers({ "Content-Type": "application/json" });
 	if (current.messages) {
@@ -26,21 +52,31 @@ async function query(current: Profile, payload: object, cancel?: AbortSignal) {
 	if (body.includes(current.key) || body.length > 64000)
 		throw Error("Invalid request");
 	const timeout = AbortSignal.timeout(10000);
-	const response = await fetch(
-		current.base + (current.messages ? "/messages" : "/chat/completions"),
-		{
-			method: "POST",
-			headers,
-			credentials: "omit",
-			redirect: "error",
-			referrerPolicy: "no-referrer",
-			cache: "no-store",
-			signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout,
-			body,
-		},
-	);
-	if (!response.ok) throw Error("Unavailable");
-	const raw = await response.text();
+	let response: Response;
+	let raw: string;
+	try {
+		response = await fetch(
+			current.base + (current.messages ? "/messages" : "/chat/completions"),
+			{
+				method: "POST",
+				headers,
+				credentials: "omit",
+				redirect: "error",
+				referrerPolicy: "no-referrer",
+				cache: "no-store",
+				signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout,
+				body,
+			},
+		);
+		if (!response.ok) throw new ProviderError(statusMessage(response.status));
+		raw = await response.text();
+	} catch (error) {
+		if (timeout.aborted) throw timeout.reason;
+		if (error instanceof ProviderError || cancel?.aborted) throw error;
+		throw new ProviderError(
+			"Network or browser access failed. Check connectivity and provider CORS.",
+		);
+	}
 	if (raw.length > 64000 || raw.includes(current.key))
 		throw Error("Invalid response");
 	const parsed = JSON.parse(raw);
@@ -51,6 +87,12 @@ async function query(current: Profile, payload: object, cancel?: AbortSignal) {
 export function configure() {
 	const get = (id: string) => document.getElementById(id) as HTMLInputElement;
 	const config = get("config");
+	const dev =
+		loopback(location.hostname) &&
+		document.documentElement.hasAttribute("data-local-preview");
+	if (dev)
+		get("routerPolicy").textContent =
+			"Use a preset or a trusted custom HTTPS base URL in this local preview.";
 	const provider = get("provider"),
 		endpoint = get("endpoint"),
 		model = get("model"),
@@ -76,6 +118,7 @@ export function configure() {
 	}
 	endpoint.value = bases.chat;
 	provider.onchange = () => {
+		error.hidden = true;
 		endpoint.value = bases[provider.value as keyof typeof bases];
 		model.value =
 			provider.value === "chat"
@@ -86,6 +129,7 @@ export function configure() {
 		key.value = "";
 	};
 	endpoint.oninput = () => {
+		error.hidden = true;
 		key.value = "";
 	};
 	get("settings").onclick = () => {
@@ -109,6 +153,7 @@ export function configure() {
 				base.password ||
 				base.search ||
 				base.hash ||
+				/[?#]/.test(endpoint.value) ||
 				!model.value.trim() ||
 				!key.value.trim() ||
 				endpoint.value.includes(key.value.trim()) ||
@@ -116,6 +161,22 @@ export function configure() {
 				/\s/.test(key.value.trim())
 			)
 				throw Error();
+			const selected = bases[provider.value as keyof typeof bases];
+			const known = Object.values(bases).some(
+				(url) => new URL(url).origin === base.origin,
+			);
+			if (!known && !dev)
+				throw new ProviderError(
+					"Address not allowed. Choose one of the preset providers.",
+				);
+			if (known && new URL(selected).origin !== base.origin)
+				throw new ProviderError(
+					"Choose the provider that matches this address.",
+				);
+			if (known && base.href.replace(/\/$/, "") !== selected)
+				throw new ProviderError(
+					"Use the preset base URL without an extra path.",
+				);
 			profile = {
 				provider: provider.value,
 				base: base.href.replace(/\/$/, ""),
@@ -126,8 +187,11 @@ export function configure() {
 			key.value = "";
 			config.hidePopover();
 			update();
-		} catch {
-			error.textContent = "Enter a trusted HTTPS endpoint, model ID and key.";
+		} catch (reason) {
+			error.textContent =
+				reason instanceof ProviderError
+					? reason.message
+					: "Enter a trusted HTTPS address, model ID and key.";
 			error.hidden = false;
 		}
 	};
@@ -172,10 +236,9 @@ export function configure() {
 			)
 				throw Error();
 			if (!controller.signal.aborted) output.textContent = text.slice(0, 1500);
-		} catch {
+		} catch (reason) {
 			if (!controller.signal.aborted)
-				output.textContent =
-					"Explanation unavailable. Check your settings and provider access.";
+				output.textContent = "Explanation unavailable. " + modelProblem(reason);
 		} finally {
 			if (!controller.signal.aborted) explain.disabled = false;
 		}
