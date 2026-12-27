@@ -12,6 +12,7 @@ import { session, verifyReceipt } from "./core/settlement.ts";
 import { local, canContact } from "./peer.ts";
 import {
 	validateManifest,
+	pages,
 	discover,
 	parameters,
 	type Listing,
@@ -251,10 +252,41 @@ if (
 
 // Only a configured caller can request the built-in simulation. No tab state crosses this boundary.
 let responding = false;
+const seen = new Set<string>();
+function studioOpener(source: MessageEventSource | null, origin: string) {
+	try {
+		return (
+			location.origin === pages.origin &&
+			origin === pages.origin &&
+			source &&
+			source === window.opener &&
+			source !== window &&
+			window.opener.location.href === pages.merchant &&
+			new URL(".", location.href).href === pages.checkout
+		);
+	} catch {
+		return false;
+	}
+}
+let challenge = "";
+if (studioOpener(window.opener, location.origin)) {
+	challenge = crypto.randomUUID();
+	window.opener.postMessage(
+		{ name: registeredTool.name, challenge },
+		pages.origin,
+	);
+}
 window.addEventListener("message", async (event) => {
 	const { data, origin, source } = event;
 	if (
 		responding ||
+		!event.isTrusted ||
+		(location.origin === pages.origin
+			? !studioOpener(source, origin) || !challenge || data?.id !== challenge
+			: window === parent ||
+				source !== parent ||
+				seen.has(data?.id) ||
+				seen.size >= 256) ||
 		!source ||
 		!data ||
 		data.name !== registeredTool.name ||
@@ -265,10 +297,18 @@ window.addEventListener("message", async (event) => {
 	responding = true;
 	try {
 		const site = validateManifest(await local("agent-manifest.json"));
-		if (!canContact(origin, site.allowed_peers)) return;
+		const approved = () =>
+			location.origin === pages.origin
+				? studioOpener(source, origin) &&
+					site.allowed_peers.length === 1 &&
+					site.allowed_peers[0] === pages.origin
+				: canContact(origin, site.allowed_peers);
+		if (!approved()) return;
+		challenge = "";
+		seen.add(data.id);
 		const reply = await registeredTool.execute(data.input);
 		const text = reply.content[0]?.text;
-		if (text)
+		if (text && approved())
 			source.postMessage(
 				{ id: data.id, result: JSON.parse(text) },
 				{ targetOrigin: origin },

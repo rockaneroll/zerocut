@@ -21,6 +21,15 @@ export const router = {
 	byok_router: "https://api.openai.com/v1",
 	model: "gpt-4o-mini",
 };
+export const pages = {
+	origin: "https://rockaneroll.github.io",
+	checkout: "https://rockaneroll.github.io/zerocut/",
+	merchant: "https://rockaneroll.github.io/zerocut-merchant/",
+};
+export const quoteActions = {
+	agentTools: ["read_quote"],
+	effects: { read: ["read_quote"] },
+};
 export const actions = {
 	agentTools: ["read_offers", "evaluate_offers", "propose_booking"],
 	effects: {
@@ -111,6 +120,16 @@ export function binding(site: Site, value: unknown) {
 			exact(value, { version: 1, networks: { dowhat: { merchant } } }),
 	);
 	const url = new URL(merchant);
+	if (
+		site.allowed_peers.includes(pages.origin) ||
+		url.origin === pages.origin
+	) {
+		check(
+			exact(site.allowed_peers, [pages.origin]) &&
+				merchant === pages.merchant + "shop_oak_pine",
+		);
+		return { merchant, name: "shop_oak_pine", origin: pages.origin };
+	}
 	const name = url.pathname.slice(1);
 	check(
 		site.allowed_peers.includes(url.origin) &&
@@ -146,7 +165,10 @@ export function validateManifest(value: unknown) {
 				...policy,
 				...(site.networks[0]?.name === "dowhat"
 					? { llm_router: router, actions }
-					: {}),
+					: site.networks[0]?.name === "shop_oak_pine" &&
+							exact(site.llm_router, router)
+						? { llm_router: router, actions: quoteActions }
+						: {}),
 				allowed_peers,
 				webmcp: descriptor(tool),
 			}),
@@ -168,7 +190,11 @@ export function validateManifest(value: unknown) {
 	}
 	return site;
 }
-export function validateNetwork(ref: Reference, value: unknown) {
+export function validateNetwork(
+	ref: Reference,
+	value: unknown,
+	reader = false,
+) {
 	const n = value as Network;
 	const coordinator = ref.name === "dowhat";
 	const { metadata, max_steps, tools } = n;
@@ -179,7 +205,8 @@ export function validateNetwork(ref: Reference, value: unknown) {
 	check(
 		Array.isArray(tools) &&
 			tools.length === (coordinator ? 2 : 1) &&
-			max_steps === (coordinator ? 8 : 1),
+			max_steps ===
+				(coordinator ? 8 : reader && ref.name === "shop_oak_pine" ? 3 : 1),
 	);
 	check(ref.front_man === (coordinator ? "concierge" : ref.name + "_quote"));
 	for (const [index, t] of tools.entries()) {

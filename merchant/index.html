@@ -19,6 +19,7 @@
 <dl><dt>Studio session</dt><dd>${{price}}</dd><dt>Free cancellation</dt><dd>USD</dd></dl>
 <a id="checkout" href="{{checkout}}" rel="noreferrer">Pair with dinner <span>→</span></a>
 <small>Opens ZeroCut for review. This sample makes no real reservation or charge.</small>
+<button type="button" id="askStudio" popovertarget="studioDesk" hidden>Ask the studio · Model (BYOK)</button>
 </article>
 <figure>
 <svg viewBox="0 0 420 485" role="img" aria-label="A two-color block print of an oak branch in front of the setting sun">
@@ -40,4 +41,15 @@
 </figure>
 </main>
 <footer><span>Public quote files</span><a href="./agent-manifest.json">Manifest</a><a href="./pricing.json">Pricing</a></footer>
+<section popover id="studioDesk" aria-label="Ask the studio">
+<button type="button" popovertarget="studioDesk" popovertargetaction="hide" aria-label="Close">×</button>
+<h2>Ask the studio</h2>
+<label>Workshop question<input id="question" data-agent-check="input" autocomplete="off" maxlength="400" placeholder="Can I cancel for free?"></label>
+<button id="answer" data-agent-check="send">Send</button>
+<p id="terms" role="status"></p>
+<small>Without a key, read local terms. With a key, Send shares your question and quote with api.openai.com. Charges may apply. Reload to clear this tab.</small>
+<label>Optional API key<input id="studioKey" type="password" autocomplete="off" data-agent-check="key"></label>
+<button id="useKey" data-agent-check="key-save">Save for this tab</button>
+<button id="clearKey" disabled>Clear key</button>
+</section>
 </body></html>

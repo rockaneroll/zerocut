@@ -8,7 +8,7 @@ On **Connect merchant**, the browser reads the peer's public manifest, the named
 
 Read the site's `agent-manifest.json` via CORS. Its `webmcp` descriptor names a tool with an empty object as input. A WebMCP client can call it directly. A merchant kit's front tool returns the public quote in integer cents.
 
-A configured peer may also load the ZeroCut page in a frame and call the concierge after it loads. Use the exact HTTPS origin as `targetOrigin`. Check the reply's source, origin and request ID before reading `result`. An invalid request receives no reply. Allow one outstanding request and set a timeout.
+On a host that applies the original response headers, a configured cross-origin peer may also load the ZeroCut page in a frame and call the concierge after it loads. Use the exact HTTPS origin as `targetOrigin`. Check the reply's source, origin and request ID before reading `result`. An invalid request receives no reply. Allow one outstanding request and set a timeout.
 
 ```js
 frame.contentWindow.postMessage({ id: "trial_1", name: manifest.webmcp.name, input: {} }, origin)
@@ -24,7 +24,17 @@ The [local walkthrough](../README.md) uses separate ports on the same loopback a
 
 For a different merchant site, update the origin in `allowed_peers` and the matching network URL in `links.json` before building. The browser rejects unapproved URLs, public IP literals and local network names. Public HTTPS peers also require browser support for `targetAddressSpace` set to `public`. If the browser cannot enforce that restriction, the connection stops. The local HTTP exception is restricted to explicitly permitted loopback peers called from a loopback page.
 
-## Preparing two static sites
+## GitHub Pages
+
+[ZeroCut](https://rockaneroll.github.io/zerocut/) and [Oak & Pine](https://rockaneroll.github.io/zerocut-merchant/) share the same origin. Treat every project on that origin as trusted. A path allowlist limits application requests but cannot isolate scripts, cookies or storage across projects. Keep keys in tab memory. The published studio has a read-only quote assistant. It checks the public terms locally and can answer questions through a visitor's provider key.
+
+Only the checkout directory can import the studio network at `/zerocut-merchant/shop_oak_pine`. The handoff is a regular link. The optional message channel accepts only the exact studio opener, a matching origin and the checkout's single-use request ID. A framed document stays hidden and does not start the application or register tools.
+
+Pages ignores `_headers`. Both documents put a path-scoped CSP and `no-referrer` before any resources. Meta policies cannot enforce `frame-ancestors` or `nosniff`. The startup guard prevents interaction in frames but cannot stop the browser loading the document. Verify the actual media types and wildcard JSON CORS after each deployment. Root hosts retain the response headers.
+
+Build both artifacts with `npm run build:pages -- ../release` into a new directory. The checkout workflow publishes only its checkout folder. The [merchant repository](https://github.com/rockaneroll/zerocut-merchant) builds the merchant folder from the same verified source revision. Run both workflows from reviewed main commits.
+
+## Other static hosts
 
 Run `npm run merchant` alongside `npm start` for separate local origins. Oak & Pine publishes the same six files as the merchant kit and a standalone storefront. Its **Pair with dinner** link passes a network name to the checkout. An unknown name cannot set a URL. **Use approved address** fills the field from the checkout catalog. Only **Connect merchant** contacts the merchant from checkout. The checkout compares the complete Oak & Pine listing with its [local offer](../src/peer.ts) before import. A price or cancellation change stops the import even if both merchant files agree. Rebuild both sites together for a new advertised offer.
 

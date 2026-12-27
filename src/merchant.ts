@@ -92,8 +92,8 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 			if (requested && address.name === requested) {
 				show(true, true);
 				get("sourceAddress").textContent =
-					"Approved origin · " +
-					address.origin +
+					"Approved site · " +
+					new URL(".", address.merchant).href +
 					(address.name === studio.id
 						? " · " +
 							studio.name +

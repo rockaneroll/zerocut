@@ -155,3 +155,58 @@ footer span {
 		letter-spacing: 0.03em;
 	}
 }
+#askStudio {
+	margin-top: 1rem;
+	padding: 0;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+	background: none;
+	border: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+#studioDesk {
+	width: min(92vw, 28rem);
+	background: #f6f2e4;
+	color: inherit;
+	border: 1px solid;
+	padding: 1.5rem;
+}
+#studioDesk::backdrop {
+	background: #17392b88;
+}
+#studioDesk h2 {
+	margin: 0 0 1.5rem;
+	font-size: 2rem;
+}
+#studioDesk input,
+#studioDesk button {
+	font: inherit;
+	font-size: 1rem;
+	padding: 0.65rem;
+	border: 1px solid #17392b;
+}
+#studioDesk input {
+	display: block;
+	width: 100%;
+	margin: 0.35rem 0 0.75rem;
+}
+#studioDesk button {
+	background: #17392b;
+	color: white;
+	cursor: pointer;
+}
+#studioDesk button:disabled {
+	opacity: 0.6;
+}
+#studioDesk button[aria-label] {
+	float: right;
+}
+#studioDesk label {
+	display: block;
+	margin-top: 1rem;
+}
+#terms {
+	overflow-wrap: anywhere;
+}
