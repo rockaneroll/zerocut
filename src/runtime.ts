@@ -1,5 +1,6 @@
 import {
 	nightOut,
+	diff,
 	verifyMandate,
 	type Mandate,
 	type Terms,
@@ -52,7 +53,11 @@ export async function authorize(controls: Controls = defaults, peer?: Listing) {
 	return { s, plan, mandate };
 }
 export type Authorization = Awaited<ReturnType<typeof authorize>>;
-function candidates(catalog: Catalog, controls: Controls, peer?: Listing) {
+export function candidates(
+	catalog: Catalog,
+	controls: Controls,
+	peer?: Listing,
+) {
 	const { first, prepaid, standard } = catalog;
 	const dinner = peer?.category === "restaurant" ? peer : catalog.dinner;
 	const alternative =
@@ -83,13 +88,27 @@ export async function previewBill(controls: Controls, peer?: Listing) {
 	return ledger(dinner, alternative, first.fee);
 }
 export class Declined extends Error {}
+export type Observer = (e: Telemetry) => void | Promise<void>;
 export async function run(
-	emit: (e: Telemetry) => void | Promise<void> = () => {},
+	emit: Observer = () => {},
 	peer?: Listing,
 	prepared?: Authorization,
 ) {
 	const catalog = await discover(local);
-	const { s, plan, mandate } = prepared ?? (await authorize(defaults, peer));
+	const plan = await evaluate(
+		emit,
+		catalog,
+		prepared ?? (await authorize(defaults, peer)),
+		peer,
+	);
+	return plan.commit();
+}
+export async function evaluate(
+	emit: Observer,
+	catalog: Catalog,
+	{ s, plan, mandate }: Authorization,
+	peer?: Listing,
+) {
 	const now = Math.floor(Date.now() / 1000);
 	const { dinner, first, alternative } = candidates(catalog, plan, peer);
 	await emit({ kind: "discovery", catalog: structuredClone(catalog) });
@@ -127,9 +146,9 @@ export async function run(
 				body: offer.body,
 			}),
 		);
-		const outcome = await s.submit(mandate, offer);
-		if (!outcome.ok) {
-			conflict = outcome.conflict;
+		const violations = diff(plan, terms, Math.floor(Date.now() / 1000));
+		if (violations.length) {
+			conflict = { decision: "DECLINE", violations };
 			await emit({ kind: "blocked", conflict: structuredClone(conflict) });
 			if (
 				!conflict.violations.every((v) =>
@@ -141,16 +160,32 @@ export async function run(
 				throw Error("Authorization declined");
 			continue;
 		}
-		for (const receipt of outcome.receipts)
-			if (!(await verifyReceipt(s.node, receipt, mandate.claims.jti)))
-				throw Error("Invalid receipt");
-		await emit({
-			kind: "settled",
-			bill: ledger(dinner, node, first.fee),
-			outcome: structuredClone(outcome),
-			key: await crypto.subtle.exportKey("jwk", s.node),
-		});
-		return { total: outcome.total, verified: true, conflict, node: node.id };
+		const bill = ledger(dinner, node, first.fee);
+		return {
+			bill,
+			conflict,
+			terms,
+			id: mandate.claims.jti,
+			async commit() {
+				const outcome = await s.submit(mandate, offer);
+				if (!outcome.ok) throw Error("Offer no longer valid");
+				for (const receipt of outcome.receipts)
+					if (!(await verifyReceipt(s.node, receipt, mandate.claims.jti)))
+						throw Error("Invalid receipt");
+				await emit({
+					kind: "settled",
+					bill,
+					outcome: structuredClone(outcome),
+					key: await crypto.subtle.exportKey("jwk", s.node),
+				});
+				return {
+					total: outcome.total,
+					verified: true,
+					conflict,
+					node: node.id,
+				};
+			},
+		};
 	}
 	throw new Declined("No compliant offer");
 }

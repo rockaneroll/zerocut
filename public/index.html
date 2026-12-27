@@ -16,7 +16,7 @@
 <button class="active" id="demoTab" aria-pressed="true">Live Checkout</button>
 <button id="builderTab" aria-pressed="false" aria-label="Merchant Node Builder">Merchant Builder</button>
 </nav>
-<button id="settings" class="outline">Model (BYOK) <span aria-hidden="true">↗</span></button>
+<button id="settings" aria-controls="config" class="outline">Model (BYOK) <span aria-hidden="true">↗</span></button>
 </header>
 <main>
 <section id="demo">
@@ -26,6 +26,12 @@
 <p>One basket, two prices. See what you save on fees and how much more stays with local merchants.</p>
 <img src="./print.svg" width="380" height="166" alt="">
 </div>
+<form id="ask">
+<label for="request">Ask DoWhat <span id="mode">Local simulation</span></label>
+<input id="request" data-agent-check="input" autocomplete="off" maxlength="400" placeholder="Dinner and a workshop under $60">
+<button class="outline" id="send" data-agent-check="send" disabled>Send</button>
+</form>
+<p id="reply" role="status"></p>
 <div id="selected" hidden><span id="selection"></span><button class="text" id="removePeer">Remove merchant</button></div>
 <div id="controls">
 <label>Spend under<select id="cap"><option value="4500">$45</option><option value="6000" selected>$60</option><option value="8000">$80</option></select></label>
@@ -85,16 +91,22 @@
 <footer><span>DoWhat × KarPak　/　Local simulation</span><span id="startup" role="status">Loading site data…</span></footer>
 </main>
 <dialog id="detail" aria-labelledby="detailTitle"><div class="dialogHead"><h2 id="detailTitle"></h2><button class="close" aria-label="Close details">×</button></div><p id="detailSummary"></p><pre></pre></dialog>
-<dialog id="config" aria-label="Model settings">
-<div class="dialogHead"><h2>Model settings</h2><button class="close" aria-label="Close settings">×</button></div>
-<p>Bring your own key for an optional explanation. The demo always runs locally. Your key stays in memory until you clear it or reload.</p>
+<dialog id="approval" aria-labelledby="approvalTitle">
+<h2 id="approvalTitle">Confirm simulated booking?</h2>
+<p id="proposal"></p>
+<form method="dialog" class="dialogActions"><button class="outline" id="declineBooking" value="cancel" autofocus>Cancel</button>
+<button class="dark" id="confirmBooking" value="approve">Confirm booking</button></form>
+</dialog>
+<section popover id="config" aria-label="Model settings">
+<div class="dialogHead"><h2>Model settings</h2><button class="close" popovertarget="config" popovertargetaction="hide" aria-label="Close settings">×</button></div>
+<p>Your key stays in this tab until you clear it or reload. Run demo always works locally.</p>
 <label>Provider<select id="provider"><option value="chat">Chat Completions</option><option value="messages">Messages</option><option value="router">OpenRouter compatible</option></select></label>
 <label>Endpoint base URL<input type="url" id="endpoint" autocomplete="off"></label>
 <label>Model ID<input id="model" placeholder="Enter a supported model" autocomplete="off"></label>
-<label>API key<input type="password" id="key" autocomplete="off" placeholder="Required for explanations"></label>
-<p>Only “Explain this run” sends the key and cost summary to the endpoint above. Use a trusted provider. Provider charges may apply.</p>
+<label>API key<input type="password" id="key" data-agent-check="key" autocomplete="off" placeholder="Enter your provider key"></label>
+<p>Send shares your request, limits and offer details with this provider. Explain this run shares the cost summary. Provider charges may apply.</p>
 <div role="alert" id="configError" hidden></div>
-<div class="dialogActions"><button class="outline" id="forget">Clear key</button><button class="dark" id="save">Save for this tab</button></div>
-</dialog>
+<div class="dialogActions"><button class="outline" id="forget">Clear key</button><button class="dark" id="save" data-agent-check="key-save">Save for this tab</button></div>
+</section>
 </body>
 </html>

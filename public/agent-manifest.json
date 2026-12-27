@@ -27,8 +27,8 @@
     }
   ],
   "llm_router": {
-    "mock": true,
-    "model": "local"
+    "byok_router": "https://api.openai.com/v1",
+    "model": "gpt-4o-mini"
   },
   "peer_policy": {
     "mode": "allowlist",
@@ -45,5 +45,21 @@
       "additionalProperties": false
     },
     "readOnly": true
+  },
+  "actions": {
+    "agentTools": [
+      "read_offers",
+      "evaluate_offers",
+      "propose_booking"
+    ],
+    "effects": {
+      "read": [
+        "read_offers",
+        "evaluate_offers"
+      ],
+      "irreversible": [
+        "propose_booking"
+      ]
+    }
   }
 }

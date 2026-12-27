@@ -527,7 +527,8 @@ footer {
 #startup {
 	text-align: right;
 }
-dialog {
+dialog,
+#config {
 	color: var(--ink);
 	background: var(--paper);
 	padding: var(--four);
@@ -538,7 +539,8 @@ dialog {
 #detail {
 	width: min(44rem, 94%);
 }
-dialog::backdrop {
+dialog::backdrop,
+#config::backdrop {
 	background: oklch(0.2 0.015 340 / 0.48);
 }
 .dialogHead,
@@ -556,12 +558,14 @@ dialog::backdrop {
 	background: light-dark(oklch(0.89 0.006 85), oklch(0.29 0.006 85));
 }
 dialog p,
+#config p,
 .workspace p {
 	font-size: var(--compact);
 	line-height: 1.5;
 	margin: var(--two) 0;
 }
 dialog label,
+#config label,
 .workspace label {
 	display: block;
 	font-size: var(--compact);
@@ -569,7 +573,9 @@ dialog label,
 	font-weight: 600;
 }
 dialog input,
+#config input,
 dialog select,
+#config select,
 .workspace input,
 .workspace select {
 	display: block;
@@ -950,7 +956,8 @@ pre {
 		align-items: flex-start;
 		font-size: var(--caption);
 	}
-	dialog {
+	dialog,
+	#config {
 		padding: var(--two);
 	}
 	.dialogActions {
@@ -971,5 +978,58 @@ pre {
 	#files button,
 	#files a {
 		font-size: var(--caption);
+	}
+}
+
+#ask {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	gap: var(--two);
+	padding: var(--two) 0;
+	border-top: 1px solid var(--hair);
+}
+#ask label {
+	font-size: var(--compact);
+	font-weight: 650;
+}
+#mode {
+	display: block;
+	font-weight: 400;
+	color: var(--muted);
+	font-size: var(--caption);
+	overflow-wrap: anywhere;
+}
+#request {
+	min-width: 0;
+	border-bottom: 1px solid var(--muted);
+	height: 2.5rem;
+}
+#reply:not(:empty) {
+	overflow-wrap: anywhere;
+	padding-bottom: var(--two);
+	font-size: var(--compact);
+}
+#proposal {
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+#approval .dialogActions {
+	flex-wrap: wrap;
+}
+@media (max-width: 680px) {
+	#ask {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--one);
+		padding: var(--one) 0;
+	}
+	#ask label {
+		grid-column: 1 / -1;
+		display: flex;
+		justify-content: space-between;
+		gap: var(--two);
+	}
+	#request {
+		font-size: var(--compact);
 	}
 }
