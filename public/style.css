@@ -1054,9 +1054,21 @@ pre {
 	}
 }
 
+#tryExample {
+ color:var(--ink);
+ text-decoration:underline;
+ text-underline-offset: .3em;
+ font-size:var(--caption);
+ min-height:2.5rem;
+}
+#config #routerPolicy {
+ font-size:var(--caption);
+ color:var(--muted);
+ margin-top:calc(-1 * var(--one));
+}
 #ask {
-	display: grid;
-	grid-template-columns: auto 1fr auto;
+ display: grid;
+ grid-template-columns: auto minmax(0, 1fr) auto auto;
 	align-items: center;
 	gap: var(--two);
 	padding: var(--two) 0;
@@ -1104,8 +1116,13 @@ pre {
 		gap: var(--one);
 		padding: var(--one) 0;
 	}
-	#ask label {
-		grid-column: 1 / -1;
+	#tryExample {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 1.75rem;
+ }
+ #ask label {
+  grid-column: 1;
 		display: flex;
 		justify-content: space-between;
 		gap: var(--two);

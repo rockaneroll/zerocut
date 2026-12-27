@@ -7,7 +7,7 @@ import {
 	type Observer,
 } from "./runtime.ts";
 import { money } from "./receipts.ts";
-import type { Client } from "./model.ts";
+import { modelProblem, type Client } from "./model.ts";
 
 type Proposal = Awaited<ReturnType<typeof evaluate>>;
 function approve({ bill, terms, id }: Proposal) {
@@ -131,6 +131,7 @@ export async function concierge(
 	let agent = graph.tools[0];
 	const seen = new Set<string>();
 	const mode = client.messages;
+	let problem = "Invalid model action. Check tool support.";
 	for (let step = 0; step < graph.max_steps && agent; step++) {
 		const tools = [...actions.agentTools, ...agent.tools].map((name) => {
 			const description =
@@ -155,7 +156,8 @@ export async function concierge(
 				}),
 				mode,
 			);
-		} catch {
+		} catch (error) {
+			problem = modelProblem(error);
 			break;
 		}
 		if (decision === "cancelled") return "Booking cancelled. No charge.";
@@ -217,7 +219,8 @@ export async function concierge(
 	if (decision === "cancelled") return "Booking cancelled. No charge.";
 	const fallback = await review();
 	return (
-		"Model unavailable or invalid action. Local simulation found " +
+		problem +
+		" Local simulation found " +
 		(fallback.bill.merchant || fallback.bill.restaurant) +
 		" at " +
 		money(fallback.terms.total) +

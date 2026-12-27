@@ -21,13 +21,13 @@ Open `http://127.0.0.1:4173` and select **Run demo**. This one-click simulation 
 
 ## Ask the concierge
 
-In **Ask DoWhat**, enter “Dinner and a print workshop tonight, under $60, free cancellation, within 500 m” and select **Send**. With no key, the browser runs a labeled local simulation. Review the merchant, total and terms. Choose **Confirm booking** to complete the simulation or cancel to leave the balance untouched.
+Select **Try example** to fill an editable request without sending or signing it. Or, in **Ask DoWhat**, enter “Dinner and a print workshop tonight, under $60, free cancellation, within 500 m” and select **Send**. With no key, the browser runs a labeled local simulation. Review the merchant, total and terms. Choose **Confirm booking** to complete the simulation or cancel to leave the balance untouched.
 
 Try “Dinner only, no workshop, tomorrow at 6:30 pm under $55.25” or “Dinner and a workshop under $55, within 350 m”. Read the proposed limits before sending. Dinner alone excludes the second item. To include another item, name the matching workshop, service or parking option. Requests accept today or tomorrow, local clock times, strict USD caps to the cent and walking limits in whole meters or equivalent kilometers. Tomorrow defaults to 7 PM. Plans last three hours. Omitted price, walking and cancellation limits keep the current control values. Ambiguous or unsupported shopping terms prompt clarification. **Run demo** always uses the two-item example with the current limits.
 
 For a model-driven concierge, open **Model (BYOK)** and save a trusted endpoint, model ID and key for this tab. **Send** shares your request, signed limits, published instructions and action results, including offer details, with the selected router. The model can read offers, ask the browser to evaluate them and propose a booking. Only you can confirm it. If the router fails before approval, a local comparison can still run without booking.
 
-**Explain this run** shares the completed cost summary with that router. Provider charges may apply. Credentials go only to the selected router. **Clear key** or reload to forget them. The production policy allows the three preset router origins. For a trusted custom HTTPS origin with browser access, use `npm run dev` locally.
+**Explain this run** shares the completed cost summary with that router. Provider charges may apply. Credentials go only to the selected router. **Clear key** or reload to forget them. Saving a profile checks the preset provider and base URL locally. It does not test the key or contact a router. This build accepts only the three preset addresses. Use `npm run dev` on loopback for a trusted custom HTTPS endpoint with browser access. Authentication, access, endpoint, rate limit, timeout and connection failures have separate messages. Failed requests never retry automatically.
 
 ## One basket, two receipts
 

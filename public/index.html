@@ -29,6 +29,7 @@
 <form id="ask">
 <label for="request">Ask DoWhat <span id="mode">Local simulation</span></label>
 <input id="request" data-agent-check="input" autocomplete="off" maxlength="400" aria-describedby="intent" placeholder="Dinner and a workshop under $55">
+<button type="button" class="text" id="tryExample" disabled>Try example</button>
 <button class="outline" id="send" data-agent-check="send" disabled>Send</button>
 </form>
 <p id="intent" aria-live="polite"></p>
@@ -105,9 +106,10 @@
 </dialog>
 <section popover id="config" aria-label="Model settings">
 <div class="dialogHead"><h2>Model settings</h2><button class="close" popovertarget="config" popovertargetaction="hide" aria-label="Close settings">×</button></div>
-<p>Your key stays in this tab until you clear it or reload. Run demo always works locally.</p>
+<p>Your key stays in this tab until you clear it or reload. Run demo works locally.</p>
 <label>Provider<select id="provider"><option value="chat">Chat Completions</option><option value="messages">Messages</option><option value="router">OpenRouter compatible</option></select></label>
-<label>Endpoint base URL<input type="url" id="endpoint" autocomplete="off"></label>
+<label>Endpoint base URL<input aria-describedby="routerPolicy" type="url" id="endpoint" autocomplete="off"></label>
+<p id="routerPolicy">Choose a preset. Custom endpoints are disabled on this site.</p>
 <label>Model ID<input id="model" placeholder="Enter a supported model" autocomplete="off"></label>
 <label>API key<input type="password" id="key" data-agent-check="key" autocomplete="off" placeholder="Enter your provider key"></label>
 <p>Send shares your request, limits and offer details with this provider. Explain this run shares the cost summary. Provider charges may apply.</p>
