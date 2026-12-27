@@ -150,7 +150,7 @@ test("local typed plans respect limits, empty input, cancellation and retry", as
 	const { p, submit, check } = await visit(t);
 	await submit("  ");
 	assert.match(await p.innerText("#reply"), /enter/i);
-	await submit("Dinner under $49");
+	await submit("Dinner under $49.999");
 	assert.match(await p.innerText("#reply"), /limit/i);
 	await submit(example.replace("$60", "$45"));
 	await p.waitForSelector("#problem:visible");
@@ -289,13 +289,25 @@ test("typed currency and walk constraints stay separate and ambiguous amounts st
 	await submit("Dinner under $60, walk under 500 m, free cancellation");
 	await p.waitForSelector("#approval[open]");
 	assert.equal(await p.inputValue("#cap"), "6000");
+	assert.equal(await p.inputValue("#distance"), "499");
+	await p.click("#declineBooking");
+	await p.waitForSelector("#send:enabled");
+	await p.click("#mandate");
+	assert.equal(
+		JSON.parse(await p.textContent("#payload")).claims.constraints[0]
+			.maxDistanceMeters,
+		499,
+	);
+	await p.keyboard.press("Escape");
+	await submit("Dinner under $60, within 500 m, free cancellation");
+	await p.waitForSelector("#approval[open]");
 	assert.equal(await p.inputValue("#distance"), "500");
 	await p.click("#declineBooking");
 	await p.waitForSelector("#send:enabled");
 	for (const text of [
 		"Dinner for 42 USD",
 		"No more than 35",
-		"Dinner within 0.2 km",
+		"Dinner within 0.0002 km",
 		"under $60 and under $45",
 	]) {
 		await submit(text);
@@ -331,4 +343,38 @@ test("only affirmative cancellation requests can relax the signed policy", async
 		await p.click("#declineBooking");
 		await p.waitForSelector("#send:enabled");
 	}
+});
+
+test("previously unsupported limits are reviewed exactly or rejected before signing", async (t) => {
+	const { p, submit, check, requests } = await visit(t);
+	for (const text of [
+		"Dinner under $49.999",
+		"Dinner within 0.0002 km",
+		"Dinner for 42 USD",
+		"No more than 35",
+	]) {
+		await submit(text);
+		assert.match(await p.innerText("#reply"), /limit/i);
+		assert.ok(await p.isDisabled("#mandate"));
+	}
+	for (const [text, cap, distance] of [
+		["Dinner under $49", 4900, 500],
+		["Dinner within 0.2 km", 4900, 200],
+	]) {
+		await submit(text);
+		await p.waitForSelector("#approval[open]");
+		assert.match(await p.innerText("#proposal"), /\$38\.00/);
+		await p.click("#declineBooking");
+		await p.waitForSelector("#send:enabled");
+		assert.ok(await p.isDisabled("#receipt"));
+		await p.click("#mandate");
+		const m = JSON.parse(await p.textContent("#payload")).claims.constraints[0];
+		assert.deepEqual(
+			[m.items, m.cap, m.maxDistanceMeters],
+			[["dinner"], cap, distance],
+		);
+		await p.keyboard.press("Escape");
+	}
+	assert.equal(requests.length, 0);
+	await check();
 });

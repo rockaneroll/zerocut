@@ -21,16 +21,17 @@
 <main>
 <section id="demo">
 <div class="intro">
-<div class="eyebrow">Local commerce <span>/</span> Tonight · 3 hours</div>
-<h1>Dinner &amp; <span id="activity">a print workshop.</span></h1>
+<div class="eyebrow">Local commerce <span>/</span> <time id="when">Tonight</time> · 3 hours</div>
+<h1><span id="meal">Dinner &amp;</span> <span id="activity">a print workshop.</span></h1>
 <p>One basket, two prices. See what you save on fees and how much more stays with local merchants.</p>
 <img src="./print.svg" width="380" height="166" alt="">
 </div>
 <form id="ask">
 <label for="request">Ask DoWhat <span id="mode">Local simulation</span></label>
-<input id="request" data-agent-check="input" autocomplete="off" maxlength="400" placeholder="Try dinner under $60, within 500 m">
+<input id="request" data-agent-check="input" autocomplete="off" maxlength="400" aria-describedby="intent" placeholder="Dinner and a workshop under $55">
 <button class="outline" id="send" data-agent-check="send" disabled>Send</button>
 </form>
+<p id="intent" aria-live="polite"></p>
 <p id="reply" role="status"></p>
 <div id="selected" hidden><span id="selection"></span><button class="text" id="removePeer">Remove merchant</button></div>
 <div id="controls">

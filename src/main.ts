@@ -9,7 +9,8 @@ import {
 	previewBill,
 	Declined,
 } from "./runtime.ts";
-import { concierge, requestLimits } from "./concierge.ts";
+import { interpret, type Intent } from "./intent.ts";
+import { concierge } from "./concierge.ts";
 import { configure } from "./model.ts";
 
 import type { Listing } from "./discovery.ts";
@@ -100,11 +101,30 @@ const values = () => ({
 	cancellation: (el("cancel") as HTMLSelectElement).value,
 	maxDistanceMeters: Number((el("distance") as HTMLSelectElement).value),
 });
+let initial: ReturnType<typeof values> | undefined;
 const buttonLabel = required(trigger.querySelector("span"));
 let signed: Authorization | undefined;
 let revision = 0;
 let ready = false;
-function reset() {
+function category() {
+	return peer?.category === "parking"
+		? "parking"
+		: peer?.category === "service"
+			? "service"
+			: "workshop";
+}
+function reset(draft?: Intent) {
+	const single = draft?.single ?? false;
+	el("meal").textContent = single ? "Dinner only." : "Dinner &";
+	el("activity").textContent = single
+		? ""
+		: category() === "parking"
+			? "nearby parking."
+			: category() === "service"
+				? "a local service."
+				: "a print workshop.";
+	el("when").textContent = draft ? localTime(draft.starts) : "Tonight";
+	el("intent").textContent = "";
 	reply.textContent = "";
 	for (const [id] of rows) report(id, "—", "");
 	el("stamp").hidden = el("seal").hidden = el("record").hidden = true;
@@ -119,7 +139,7 @@ function reset() {
 	el("live").textContent = "Standby";
 	el("phase").textContent = "Preview · USD";
 	setSummary("");
-	renderBill(peer?.category);
+	renderBill(peer?.category, undefined, false, single);
 }
 function mandateReport(m: Authorization["mandate"]) {
 	const plan = m.claims.constraints[0];
@@ -146,10 +166,12 @@ function mandateReport(m: Authorization["mandate"]) {
 	);
 }
 async function update(sign: boolean) {
+	initial = undefined;
+	requestInput.value = "";
 	const version = ++revision;
 	reset();
 	signed = undefined;
-	send.disabled = trigger.disabled = true;
+	requestInput.disabled = send.disabled = trigger.disabled = true;
 	if (!ready) {
 		el("problem").hidden = false;
 		return;
@@ -171,7 +193,8 @@ async function update(sign: boolean) {
 	} catch {
 		if (version === revision) status.textContent = "No active mandate";
 	} finally {
-		if (version === revision) send.disabled = trigger.disabled = false;
+		if (version === revision)
+			requestInput.disabled = send.disabled = trigger.disabled = false;
 	}
 }
 merchantBuilder((next) => {
@@ -180,12 +203,7 @@ merchantBuilder((next) => {
 	el("selection").textContent = peer
 		? "Selected merchant · " + peer.name + " · " + money(peer.price)
 		: "";
-	el("activity").textContent =
-		peer?.category === "parking"
-			? "nearby parking."
-			: peer?.category === "service"
-				? "a local service."
-				: "a print workshop.";
+	requestInput.value = "";
 	void update(true);
 });
 for (const control of controls) control.onchange = () => void update(true);
@@ -215,28 +233,83 @@ function busy(value: boolean) {
 	])
 		input.disabled = value;
 }
-trigger.onclick = () => checkout();
+function parse() {
+	return interpret(
+		requestInput.value,
+		initial ?? values(),
+		category(),
+		!!client(),
+	);
+}
+function describe(d: Intent) {
+	return [
+		d.single
+			? "Dinner only"
+			: "Dinner + " +
+				(category() === "workshop" ? "print workshop" : category()),
+		localTime(d.starts) + " for 3 hours",
+		"Under " + money(d.cap),
+		"Up to " + d.maxDistanceMeters + " m",
+		"Free cancellation " +
+			(d.cancellation === "free" ? "required" : "optional"),
+	].join(" · ");
+}
+let preview: Intent | string = "";
+requestInput.oninput = () => {
+	if (!ready) return;
+	signed = undefined;
+	initial ??= values();
+	preview = parse();
+	reset(typeof preview === "string" ? undefined : preview);
+	showLimits(typeof preview === "string" ? initial : preview);
+	if (!requestInput.value) initial = undefined;
+	status.textContent = "No active mandate";
+	el("intent").textContent =
+		typeof preview === "string"
+			? ""
+			: "Review before signing · " + describe(preview);
+};
+function setLimit(id: string, n: number, label: string) {
+	const select = el(id) as HTMLSelectElement;
+	select.querySelector("[data-custom]")?.remove();
+	if (![...select.options].some((option) => option.value === String(n))) {
+		const option = new Option(label, String(n));
+		option.dataset.custom = "true";
+		select.add(option);
+	}
+	select.value = String(n);
+}
+function showLimits(draft: ReturnType<typeof values>) {
+	setLimit("cap", draft.cap, money(draft.cap));
+	setLimit("distance", draft.maxDistanceMeters, draft.maxDistanceMeters + " m");
+	(el("cancel") as HTMLSelectElement).value = draft.cancellation;
+}
+trigger.onclick = () => {
+	initial = undefined;
+	requestInput.value = "";
+	void checkout();
+};
 el("ask").onsubmit = (e) => {
 	e.preventDefault();
-	const text = requestInput.value.trim();
-	if (!text) {
-		reply.textContent = "Enter a request or choose Run demo.";
+	if (send.disabled) return;
+	const draft = parse();
+	if (typeof draft === "string") {
+		reply.textContent = draft;
 		return;
 	}
-	const limits = requestLimits(text, values());
-	if (!limits) {
-		reply.textContent = "Use one of the spending and walking limits below.";
+	if (typeof preview !== "string" && preview.starts !== draft.starts) {
+		preview = draft;
+		el("intent").textContent = "Review before signing · " + describe(draft);
+		reply.textContent =
+			"The start time changed. Review the new time and send again.";
 		return;
 	}
-	(el("cap") as HTMLSelectElement).value = String(limits.cap);
-	(el("cancel") as HTMLSelectElement).value = limits.cancellation;
-	(el("distance") as HTMLSelectElement).value = String(
-		limits.maxDistanceMeters,
-	);
+	showLimits(draft);
+	initial = undefined;
 	signed = undefined;
-	void checkout(text);
+	void checkout(requestInput.value.trim(), draft);
 };
-async function checkout(text?: string) {
+async function checkout(text?: string, draft?: Intent) {
 	if (trigger.disabled) return;
 	busy(true);
 	const prepared =
@@ -244,7 +317,8 @@ async function checkout(text?: string) {
 			? signed
 			: undefined;
 	signed = undefined;
-	reset();
+	reset(draft);
+	if (draft) el("intent").textContent = describe(draft);
 	el("phase").textContent = "Comparing · USD";
 	el("live").textContent = "Running";
 	buttonLabel.textContent = "Running…";
@@ -315,8 +389,9 @@ async function checkout(text?: string) {
 					el("breakdown").textContent =
 						"Dinner " +
 						money(quote.dinner) +
-						" + workshop " +
-						money(required(quote.service)) +
+						(quote.service === undefined
+							? ""
+							: " + workshop " + money(quote.service)) +
 						" + fee " +
 						money(quote.fee);
 				}
@@ -348,6 +423,13 @@ async function checkout(text?: string) {
 				break;
 			case "settled": {
 				const { bill, outcome } = e;
+				if (!refusals.length)
+					report(
+						"conflict",
+						"Clear",
+						"The offer met every signed constraint.",
+						{ decision: "ACCEPT", violations: [] },
+					);
 				const [query, booking] = outcome.receipts;
 				if (
 					!query ||
@@ -356,14 +438,18 @@ async function checkout(text?: string) {
 					query.claims.cents + booking.claims.cents !== outcome.total
 				)
 					throw Error("Inconsistent settlement");
-				renderBill(peer?.category, bill);
+				renderBill(peer?.category, bill, false, draft?.single);
 				benefit.hidden = false;
 				progress.hidden = true;
 				const credit = money(query.claims.cents);
 				el("record").hidden = el("seal").hidden = false;
 				el("reference").textContent = booking.claims.transaction.slice(0, 8);
 				el("route").textContent =
-					"Rerouted to " + merchant + " · " + bill.distance + " m";
+					(refusals.length ? "Rerouted to " : "Booked with ") +
+					merchant +
+					" · " +
+					bill.distance +
+					" m";
 				const saved = money(bill.legacy.total - outcome.total);
 				const kept = money(bill.direct.net - bill.legacy.net);
 				const totals = benefit.querySelectorAll("b");
@@ -382,8 +468,7 @@ async function checkout(text?: string) {
 					"Verified",
 					"Both signatures verified for " +
 						bill.restaurant +
-						" and " +
-						bill.merchant +
+						(bill.merchant ? " and " + bill.merchant : "") +
 						". The quote counts toward the total. No real charges.",
 					{
 						total: outcome.total,
@@ -427,7 +512,7 @@ async function checkout(text?: string) {
 			await new Promise((r) => setTimeout(r, e.kind === "blocked" ? 900 : 330));
 	};
 	try {
-		const auth = prepared ?? (await authorize(values(), peer));
+		const auth = prepared ?? (await authorize(values(), peer, draft));
 		if (!text) await run(event, peer, auth);
 		else {
 			reply.textContent = await concierge(text, client(), auth, peer, event);
@@ -451,7 +536,7 @@ async function checkout(text?: string) {
 		el("phase").textContent = "Unconfirmed";
 		el("live").textContent = "Stopped";
 	} finally {
-		buttonLabel.textContent = "Run again";
+		buttonLabel.textContent = text ? "Run demo" : "Run again";
 		busy(false);
 	}
 }

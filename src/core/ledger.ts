@@ -5,8 +5,7 @@ export function comparison(dinner: number, second: number, fee = platformFee) {
 		![dinner, second, fee].every(
 			(n) => Number.isSafeInteger(n) && n >= 0 && n <= 100000000,
 		) ||
-		!dinner ||
-		!second
+		!dinner
 	)
 		throw Error("Invalid price");
 	const subtotal = dinner + second;

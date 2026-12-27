@@ -49,7 +49,8 @@ export function validPlan(p: Plan, now: number) {
 		integer(p.maxDistanceMeters) &&
 		p.currency === "USD" &&
 		(p.cancellation === "free" || p.cancellation === "optional") &&
-		(same(p.items, ["dinner", "parking"]) ||
+		(same(p.items, ["dinner"]) ||
+			same(p.items, ["dinner", "parking"]) ||
 			same(p.items, ["dinner", "service"]))
 	);
 }
@@ -96,6 +97,7 @@ export async function verifyMandate(holder: CryptoKey, m: Mandate) {
 export type Violation = { rule: string; expected: unknown; observed: unknown };
 export function diff(p: Plan, t: Terms, now: number): Violation[] {
 	const out: Violation[] = [];
+	const single = same(t?.items, ["dinner"]);
 	const service = t?.items?.[1] === "service";
 	const second = (service ? t?.service : t?.parking) ?? 0;
 	const check = (rule: string, expected: unknown, observed: unknown) => {
@@ -106,13 +108,15 @@ export function diff(p: Plan, t: Terms, now: number): Violation[] {
 		!t ||
 		!shape(
 			t,
-			service
-				? "cancellation currency dinner distanceMeters ends fee items node restaurant service starts total validFrom validUntil"
-				: "cancellation currency dinner distanceMeters ends fee items node parking restaurant starts total validFrom validUntil",
+			single
+				? "cancellation currency dinner distanceMeters ends fee items node restaurant starts total validFrom validUntil"
+				: service
+					? "cancellation currency dinner distanceMeters ends fee items node restaurant service starts total validFrom validUntil"
+					: "cancellation currency dinner distanceMeters ends fee items node parking restaurant starts total validFrom validUntil",
 		) ||
 		!id(t.node) ||
 		!id(t.restaurant) ||
-		t.node === t.restaurant ||
+		(single ? t.node !== t.restaurant : t.node === t.restaurant) ||
 		![
 			t.dinner,
 			second,
@@ -125,8 +129,8 @@ export function diff(p: Plan, t: Terms, now: number): Violation[] {
 			t.distanceMeters,
 		].every(integer) ||
 		!t.dinner ||
-		!second ||
-		!t.total
+		(!single && !second) ||
+		t.total < 2
 	)
 		return [
 			{

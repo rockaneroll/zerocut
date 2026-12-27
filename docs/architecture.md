@@ -4,7 +4,7 @@ A single browser tab hosts DoWhat, the merchant simulations and the KarPak settl
 
 ## Who can propose a booking?
 
-With no key, **Send** runs a labeled local simulation. The [concierge](../src/concierge.ts) maps supported limits to checkout presets and uses the selected basket. It asks the visitor to confirm the proposed booking. The separate **Run demo** button starts a complete deterministic simulation in one click.
+With no key, **Send** runs a labeled local simulation. The [concierge](../src/concierge.ts) shows the basket and constraints before signing. Dinner alone binds a single item and uses only the restaurant quote. A second item, different start or fee fails verification. Unrecognized shopping terms stop for clarification. It asks the visitor to confirm the proposed booking. The separate **Run demo** button starts a complete deterministic simulation in one click.
 
 With a key, the browser sends the request, published [network instructions](../public/dowhat.network.json), signed limits and tool definitions to the selected router. The model can hand off to the planner and call three site actions. `read_offers` returns the current quotes. `evaluate_offers` returns a checked basket and conflicts. `propose_booking` runs the same checks before opening the confirmation dialog. The router receives the results of its calls. A completed model response is a suggestion. Only the local verifier can issue the receipt.
 
@@ -20,7 +20,7 @@ The user can also supply a newly built kit in memory. Both paths produce a valid
 
 ## 2. Sign the mandate
 
-[DoWhat](../src/runtime.ts) asks WebCrypto for temporary P-256 keys. The holder signs a local AP2 open checkout mandate with ES256. It binds the delegated public key, a unique ID, expiry, a simulated KYA score of 98 and a three-hour plan. Money uses integer USD cents. The plan locks the category pair, strict spending cap, walking limit and cancellation policy.
+[DoWhat](../src/runtime.ts) asks WebCrypto for temporary P-256 keys. The holder signs a local AP2 open checkout mandate with ES256. It binds the delegated public key, a unique ID, expiry, a simulated KYA score of 98 and a three-hour plan. Money uses integer USD cents. The plan locks the ordered items, strict spending cap, walking limit and cancellation policy.
 
 A control change replaces the previous signature and clears earlier results. The browser verifies the mandate before use and refreshes it near expiry. The default start is 7 PM local time or a later whole minute with at least one minute to authorize.
 
