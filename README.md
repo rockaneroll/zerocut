@@ -23,7 +23,7 @@ Open `http://127.0.0.1:4173` and select **Run demo**. No API key or remote servi
 
 Tonight's three-hour plan pairs dinner at Ember Kitchen with a print workshop. The default mandate requires free cancellation, a walk of at most 500 m and a total strictly below $60. Central Press adds $20 and refuses refunds. **Intent Diff** blocks that offer. The concierge finds a compliant workshop at Harbor Press, 320 m away.
 
-Both columns price the **same accepted basket**. The illustrative platform comparison applies the rejected offer's fee to that basket. It is not a second purchase.
+Both columns price the **same accepted basket**. The illustrative aggregator assumes a flat $20.00 buyer fee and a 28% merchant commission. These assumptions are independent of Central Press and its rejected quote. Only the direct booking is simulated.
 
 | USD | Legacy Aggregator | ZeroCut Direct |
 | --- | ---: | ---: |

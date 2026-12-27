@@ -68,9 +68,9 @@ export function candidates(
 				: standard;
 	return { dinner, first, alternative };
 }
-function ledger(dinner: Listing, node: Listing, fee: number) {
+function ledger(dinner: Listing, node: Listing) {
 	return {
-		...comparison(dinner.price, node.price, fee),
+		...comparison(dinner.price, node.price),
 		restaurant: dinner.name,
 		merchant: node.name,
 		distance: node.distanceMeters,
@@ -80,12 +80,12 @@ function ledger(dinner: Listing, node: Listing, fee: number) {
 }
 export type Bill = ReturnType<typeof ledger>;
 export async function previewBill(controls: Controls, peer?: Listing) {
-	const { dinner, first, alternative } = candidates(
+	const { dinner, alternative } = candidates(
 		await discover(local),
 		controls,
 		peer,
 	);
-	return ledger(dinner, alternative, first.fee);
+	return ledger(dinner, alternative);
 }
 export class Declined extends Error {}
 export type Observer = (e: Telemetry) => void | Promise<void>;
@@ -160,7 +160,7 @@ export async function evaluate(
 				throw Error("Authorization declined");
 			continue;
 		}
-		const bill = ledger(dinner, node, first.fee);
+		const bill = ledger(dinner, node);
 		return {
 			bill,
 			conflict,

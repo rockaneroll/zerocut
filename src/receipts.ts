@@ -28,7 +28,8 @@ export function renderBill(selected?: Bill["category"], bill?: Bill) {
 		const side = bill?.[type];
 		const heading = article.querySelector("h3") as HTMLElement;
 		const section = document.createElement("small");
-		section.textContent = type === "legacy" ? "01 / Platform" : "02 / Direct";
+		section.textContent =
+			type === "legacy" ? "01 / Assumed fees" : "02 / Direct";
 		const items = document.createElement("dl");
 		items.className = "lines";
 		line(items, "Set dinner", bill?.dinner, bill?.restaurant);
