@@ -10,8 +10,28 @@ const mime = {
 	".json": "application/json",
 	".svg": "image/svg+xml",
 };
-export async function serve(t) {
+export async function serve(t, { production = false } = {}) {
 	const root = resolve("dist");
+	const [route, ...lines] = (await readFile(resolve(root, "_headers"), "utf8"))
+		.trim()
+		.split("\n");
+	const headers = {};
+	if (route !== "/*" || lines.length !== 4)
+		throw Error("Expected one global header policy");
+	for (const line of lines) {
+		const parts = /^ {2}([A-Za-z-]+): (.+)$/.exec(line);
+		if (!parts || Object.hasOwn(headers, parts[1]))
+			throw Error("Invalid static header");
+		headers[parts[1]] = parts[2];
+	}
+	if (!production) {
+		// The development server supports custom HTTPS routers and ephemeral peer ports.
+		headers["Content-Security-Policy"] =
+			headers["Content-Security-Policy"].replaceAll(
+				"http://127.0.0.1:4174",
+				"http://127.0.0.1:* http://localhost:*",
+			) + " https:";
+	}
 	const server = createServer(async (req, res) => {
 		try {
 			const path = new URL(req.url, "http://127.0.0.1").pathname;
@@ -24,7 +44,7 @@ export async function serve(t) {
 			const data = await readFile(file);
 			res.writeHead(200, {
 				"Content-Type": type + "; charset=utf-8",
-				"Access-Control-Allow-Origin": "*",
+				...headers,
 			});
 			res.end(data);
 		} catch {
@@ -39,4 +59,9 @@ export async function serve(t) {
 	});
 	return "http://127.0.0.1:" + server.address().port;
 }
-if (import.meta.main) console.log(await serve());
+if (import.meta.main)
+	console.log(
+		await serve(undefined, {
+			production: !process.argv.includes("--development"),
+		}),
+	);

@@ -1,6 +1,14 @@
 # How ZeroCut decides whether to book
 
-A single browser tab hosts DoWhat, the merchant simulations and the KarPak settlement simulator. Only merchant discovery needs another site, and only when a user explicitly connects one. The built-in catalog works on a static origin.
+A single browser tab hosts DoWhat, the merchant simulations and the KarPak settlement simulator. **Run demo** uses the local catalog unless the visitor has selected another merchant. The cross-site connection and the model router are independent, optional connections.
+
+## Who can propose a booking?
+
+With no key, **Send** runs a labeled local simulation. The [concierge](../src/concierge.ts) maps supported limits to checkout presets and uses the selected basket. It asks the visitor to confirm the proposed booking. The separate **Run demo** button starts a complete deterministic simulation in one click.
+
+With a key, the browser sends the request, published [network instructions](../public/dowhat.network.json), signed limits and tool definitions to the selected router. The model can hand off to the planner and call three site actions. `read_offers` returns the current quotes. `evaluate_offers` returns a checked basket and conflicts. `propose_booking` runs the same checks before opening the confirmation dialog. The router receives the results of its calls. A completed model response is a suggestion. Only the local verifier can issue the receipt.
+
+The loop allows eight steps, with a ten-second timeout per router request. Invalid calls or an unavailable router before confirmation can yield a local comparison. They cannot approve a booking. Cancelling leaves the payment legs uncommitted. The [router client](../src/model.ts) holds the key in tab memory, sends it in a header to the selected endpoint and rejects redirects. Merchant peers never receive it.
 
 ## 1. Discover a quote
 
@@ -32,8 +40,8 @@ A conflict report records expected and observed values for each violation. A pol
 
 The offer-and-receipt extension uses `offer-receipt` in the encoded frames. Both the quote and booking follow this sequence. The $0.01 quote counts toward the default $52.00 total, so the booking is $51.99. The browser checks each receipt against the session key and mandate ID. Both legs commit together after a final time and policy check. A failure discards staged results and releases the lock. A committed mandate cannot be submitted again in that session.
 
-The [ledger](../src/core/ledger.ts) derives the two receipts from the same item prices. It adds the illustrative platform fee to buyer cost and separately rounds 28% of the subtotal to the nearest cent for merchant commission.
+The [ledger](../src/core/ledger.ts) prices the accepted basket twice. The illustrative aggregator adds a flat $20.00 buyer fee and separately rounds 28% of the subtotal to the nearest cent for merchant commission. On a $52.00 basket the buyer saves $20.00 and the merchants retain an extra $14.56 with direct checkout. The rejected quote has its own fee and cancellation terms. Neither sets the aggregator assumptions.
 
 ## Trust boundary
 
-The sample signs real data with temporary keys. It models the holder, merchant and payer in one tab. Merchant identities, distances, settlement addresses and trust scores are illustrative. Signatures prove consistency with those keys, without attesting to a real business or an on-chain transfer. An optional provider can explain a completed comparison but has no role in choosing an offer or signing it.
+The sample signs real data with temporary keys. It models the holder, merchant and payer in one tab. Merchant identities, distances, settlement addresses and trust scores are illustrative. Signatures prove consistency with those keys, without attesting to a real business or an on-chain transfer. The model cannot change the signed limits, supply a payment signature or bypass Intent Diff.

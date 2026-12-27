@@ -76,7 +76,7 @@ test("CLI emits identical validated files and refuses to overwrite", async (t) =
 	verify(files);
 });
 test("browser builder checks inputs immediately, downloads the same files and registers a usable quote", async (t) => {
-	const origin = await serve(t);
+	const origin = await serve(t, { production: true });
 	const browser = await chromium.launch();
 	t.after(() => browser.close());
 	for (const width of [375, 1260]) {
@@ -116,7 +116,19 @@ test("browser builder checks inputs immediately, downloads the same files and re
 				},
 			}),
 		);
-		await page.addScriptTag({ content: files["webmcp.js"] });
+		await assert.rejects(
+			page.addScriptTag({ content: files["webmcp.js"] }),
+			/Content Security Policy/i,
+		);
+		assert.equal(await page.evaluate(() => typeof window.tool), "undefined");
+		const url = origin + "/webmcp.js";
+		await page.route(url, (route) =>
+			route.fulfill({
+				contentType: "text/javascript",
+				body: files["webmcp.js"],
+			}),
+		);
+		await page.addScriptTag({ url });
 		const result = await page.evaluate(() => window.tool.execute({}));
 		assert.equal(JSON.parse(result.content[0].text).price, 1850);
 		await page.fill("#business", "");
