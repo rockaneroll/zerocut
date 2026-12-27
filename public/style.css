@@ -1114,3 +1114,37 @@ pre {
 		font-size: var(--compact);
 	}
 }
+#approved {
+ text-decoration: underline;
+ text-underline-offset: .22em;
+ padding: .75rem 0 0;
+ font-size: var(--compact);
+}
+#builder.incoming > p,
+.incoming .workspace article > :not(#peerPanel),
+.incoming .outputs,
+.incoming #approved,
+.incoming #peerPanel h3 {
+ display:none;
+}
+.incoming .workspace {
+ display:block;
+ max-width:40rem;
+ padding-top:0;
+}
+.incoming #peerPanel {
+ border:0;
+ margin-top:0;
+ padding-top:0;
+}
+#sourceAddress {
+ font-family:var(--mono);
+ overflow-wrap:anywhere;
+}
+.incoming #connect {
+ color:var(--ink);
+ background:var(--slip);
+}
+.incoming #peerURL {
+ font-size:var(--compact);
+}

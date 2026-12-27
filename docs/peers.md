@@ -23,3 +23,15 @@ Place the six files together at the site root. Load `webmcp.js` on the merchant 
 The [local walkthrough](../README.md) uses separate ports on the same loopback address. The merchant URL ends in the network name, such as `/shop_oak_pine`. It identifies the network in the manifest. The browser requests the documents at the origin root.
 
 For a different merchant site, update the origin in `allowed_peers` and the matching network URL in `links.json` before building. The browser rejects unapproved URLs, public IP literals and local network names. Public HTTPS peers also require browser support for `targetAddressSpace` set to `public`. If the browser cannot enforce that restriction, the connection stops. The local HTTP exception is restricted to explicitly permitted loopback peers called from a loopback page.
+
+## Preparing two static sites
+
+Run `npm run merchant` alongside `npm start` for separate local origins. Oak & Pine publishes the same six files as the merchant kit and a standalone storefront. Its **Pair with dinner** link passes a network name to the checkout. An unknown name cannot set a URL. **Use approved address** fills the field from the checkout catalog. Only **Connect merchant** contacts the merchant from checkout. The checkout compares the complete Oak & Pine listing with its [local offer](../src/peer.ts) before import. A price or cancellation change stops the import even if both merchant files agree. Rebuild both sites together for a new advertised offer.
+
+For an offline release rehearsal, supply two distinct, bare HTTPS origins in checkout and merchant order. These example names are placeholders.
+
+```sh
+npm run build:sites -- https://checkout.example https://studio.example
+```
+
+The command prints two new temporary directories. The checkout package binds the merchant origin in its manifest, link map and CSP. The studio package includes a return link to the supplied checkout origin and its own headers. No DNS lookup, upload or deployment is required. After approval, serve each folder at the root of its respective HTTPS origin and apply its `_headers` policy. The simulation uses illustrative x402 resources. It never sends a payment request to those addresses.

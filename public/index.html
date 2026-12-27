@@ -63,7 +63,7 @@
 </section>
 <section id="builder" hidden>
 <div class="eyebrow">zerocut-init</div>
-<h1>Merchant Node Builder</h1>
+<h1 id="builderTitle">Merchant Node Builder</h1>
 <p>Publish a read-only quote on your own site. All six files are created in this tab.</p>
 <div class="workspace">
 <article>
@@ -77,8 +77,10 @@
 <p>Choose a file to preview it. Download all six into one folder and load <code>webmcp.js</code> from the page. Pricing is simulated.</p>
 <section id="peerPanel">
 <h3>Connect a published merchant</h3>
+<p id="sourceAddress" hidden></p>
+<button id="approved" class="text">Use approved address</button>
 <label>Approved merchant URL<input id="peerURL" type="url" placeholder="Enter the network URL"></label>
-<p>Connect to read the public manifest, network and pricing from this address. No credentials are sent.</p>
+<p>Connect to read three public files from the merchant. No credentials are sent.</p>
 <button class="outline" id="connect">Connect merchant</button>
 <div id="peerError" hidden role="alert"></div>
 </section>

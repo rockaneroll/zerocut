@@ -1,5 +1,11 @@
 import { kit } from "./builder.ts";
-import { loadPeer, merchantQuote } from "./peer.ts";
+import {
+	approvedMerchant,
+	ChangedOffer,
+	loadPeer,
+	merchantQuote,
+	studio,
+} from "./peer.ts";
 import type { Listing } from "./discovery.ts";
 export function merchantBuilder(select: (peer?: Listing) => void) {
 	const get = (id: string) => document.getElementById(id) as HTMLInputElement;
@@ -7,21 +13,30 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 		demo = get("demo"),
 		demoTab = get("demoTab"),
 		builderTab = get("builderTab");
-	function show(open: boolean) {
+	function show(open: boolean, incoming = false) {
+		builder.classList.toggle("incoming", incoming);
+		get("builderTitle").textContent = incoming
+			? "Review this merchant"
+			: "Merchant Node Builder";
+		get("sourceAddress").hidden = !incoming;
+		get("peerURL").readOnly = incoming;
 		builder.hidden = !open;
 		demo.hidden = open;
 		get("startup").hidden = open;
-		get("builderStatus").hidden = !open;
+		get("builderStatus").hidden = !open || incoming;
 		demoTab.classList.toggle("active", !open);
 		builderTab.classList.toggle("active", open);
 		demoTab.setAttribute("aria-pressed", String(!open));
 		builderTab.setAttribute("aria-pressed", String(open));
 		document.title = open
-			? "ZeroCut · Merchant Node Builder"
+			? "ZeroCut · " + get("builderTitle").textContent
 			: "ZeroCut · Night out";
 	}
 	demoTab.onclick = () => show(false);
-	builderTab.onclick = () => show(true);
+	builderTab.onclick = () => {
+		show(true);
+		void prepareAddress();
+	};
 	const name = get("business"),
 		category = get("category"),
 		price = get("price"),
@@ -49,9 +64,11 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 			select(peer);
 			show(false);
 			window.scrollTo(0, 0);
-		} catch {
+		} catch (reason) {
 			error.textContent =
-				"Merchant unavailable. Check the approved URL, CORS and published data.";
+				reason instanceof ChangedOffer
+					? "The advertised price or terms changed. No offer was imported."
+					: "Merchant unavailable. Check the approved URL, CORS and published data.";
 			error.hidden = false;
 		} finally {
 			if (hint.textContent === "Checking the selected merchant…")
@@ -60,6 +77,41 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 			use.disabled = !files.children.length;
 		}
 	};
+	const approved = get("approved");
+	async function prepareAddress(requested?: string) {
+		approved.disabled = true;
+		try {
+			const address = await approvedMerchant();
+			function fillAddress() {
+				get("peerURL").value = address.merchant;
+				error.hidden = true;
+				get("peerURL").focus();
+			}
+			approved.onclick = fillAddress;
+			approved.disabled = false;
+			if (requested && address.name === requested) {
+				show(true, true);
+				get("sourceAddress").textContent =
+					"Approved origin · " +
+					address.origin +
+					(address.name === studio.id
+						? " · " +
+							studio.name +
+							" · $" +
+							(studio.price / 100).toFixed(2) +
+							" · Free cancellation"
+						: "");
+				get("peerURL").value = address.merchant;
+				window.scrollTo(0, 0);
+			}
+		} catch {
+			error.textContent = "No approved merchant is available for this site.";
+			error.hidden = false;
+		}
+	}
+	const nameHint = new URLSearchParams(location.search).get("merchant");
+	if (nameHint && /^shop_[a-z0-9_]+$/.test(nameHint))
+		void prepareAddress(nameHint);
 	connect.onclick = () => attach(() => loadPeer(get("peerURL").value.trim()));
 	get("removePeer").onclick = () => select();
 
