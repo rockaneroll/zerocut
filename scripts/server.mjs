@@ -10,8 +10,11 @@ const mime = {
 	".json": "application/json",
 	".svg": "image/svg+xml",
 };
-export async function serve(t, { production = false } = {}) {
-	const root = resolve("dist");
+export async function serve(
+	t,
+	{ production = false, root: folder = "dist", port = 4173 } = {},
+) {
+	const root = resolve(folder);
 	const [route, ...lines] = (await readFile(resolve(root, "_headers"), "utf8"))
 		.trim()
 		.split("\n");
@@ -51,7 +54,7 @@ export async function serve(t, { production = false } = {}) {
 			res.writeHead(404).end();
 		}
 	});
-	server.listen(t ? 0 : 4173, "127.0.0.1");
+	server.listen(t ? 0 : port, "127.0.0.1");
 	await once(server, "listening");
 	t?.after(() => {
 		server.close();

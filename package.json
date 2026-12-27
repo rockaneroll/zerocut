@@ -16,6 +16,8 @@
 		"validate:manifests": "node scripts/validate.mjs",
 		"start": "npm run build && node scripts/server.mjs",
 		"peer": "node scripts/peer.mjs",
+		"merchant": "node scripts/sites.mjs --preview",
+		"build:sites": "npm run build && node scripts/sites.mjs",
 		"screenshots": "npm run build && node scripts/screenshots.mjs",
 		"hygiene": "node scripts/hygiene.mjs",
 		"preflight": "npm run check && node scripts/preflight.mjs",

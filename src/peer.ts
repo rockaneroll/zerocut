@@ -93,13 +93,31 @@ export async function merchantQuote(
 		throw Error("Inconsistent pricing");
 	return { ...merchant, id: ref.name };
 }
-export async function loadPeer(target: string) {
+export async function approvedMerchant() {
 	const site = validateManifest(await local("agent-manifest.json"));
 	const peer = binding(site, await local("links.json"));
-	if (target !== peer.merchant || !canContact(peer.origin, site.allowed_peers))
-		throw Error("Unapproved peer");
-	return merchantQuote(
+	if (!canContact(peer.origin, site.allowed_peers))
+		throw Error("Invalid origin");
+	return peer;
+}
+export const studio: Listing = {
+	id: "shop_oak_pine",
+	name: "Oak & Pine",
+	category: "service",
+	price: 1375,
+	cancellation: "free",
+	fee: 0,
+	distanceMeters: 0,
+};
+export class ChangedOffer extends Error {}
+export async function loadPeer(target: string) {
+	const peer = await approvedMerchant();
+	if (target !== peer.merchant) throw Error("Unapproved peer");
+	const quote = await merchantQuote(
 		(file) => jsonResource(new URL(file, peer.origin)),
 		peer.name,
 	);
+	if (peer.name === studio.id && !exact(quote, studio))
+		throw new ChangedOffer();
+	return quote;
 }

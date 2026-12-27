@@ -3,6 +3,8 @@ import { lstat, readFile } from "node:fs/promises";
 
 const roots = new Set([
 	".gitignore",
+	"merchant/index.html",
+	"merchant/style.css",
 	".npmrc",
 	".nvmrc",
 	"LICENSE",

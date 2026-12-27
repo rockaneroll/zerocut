@@ -61,7 +61,9 @@ Run `npm run screenshots` and open the printed file URL. The local gallery shows
 
 Open **Merchant Builder**, enter a name and a positive USD price, choose a business type and select **Use in checkout**. A restaurant replaces dinner. A local service or parking lot replaces the workshop. Use **Remove merchant** to return to the built-in catalog.
 
-For a real cross-origin request, keep the checkout running. In a second terminal at the repository root, generate an independent node in a new directory and start its local preview.
+For the two-site demo, leave the checkout running. In a second terminal, run `npm run merchant` and open `http://127.0.0.1:4174/`. Choose **Pair with dinner** on Oak & Pine. The checkout looks up the merchant name in its own approved catalog. Review the address, select **Connect merchant**, then **Run demo**. The studio session adds $13.75 to the $38 dinner. [Preparing two static sites](docs/peers.md) covers HTTPS packaging.
+
+To try your own cross-origin kit instead, stop the studio preview and keep the checkout running. In a second terminal at the repository root, generate an independent node in a new directory and start its local preview.
 
 ```sh
 npm exec --offline -- zerocut-init --name "Oak & Pine" --type service --price 13.75 --out ../oak-pine

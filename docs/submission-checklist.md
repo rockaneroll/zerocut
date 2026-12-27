@@ -20,7 +20,7 @@ npm run preflight
 ## Owner approvals and public verification
 
 - [ ] Approve permanent public repository access. Verify the source, license and quickstart from a signed-out browser.
-- [ ] Approve a static host and HTTPS domain. Replace the loopback merchant binding with an approved HTTPS peer and update the origin checks, [header policy](../public/_headers) and matching tests together. Rerun local preflight. Deploy only the reviewed `dist/` build on a host that applies `_headers` or configure equivalent response headers.
+- [ ] Approve a static host and HTTPS domain. Rerun local preflight and use the [two-site packaging command](peers.md) with the approved origins. Verify the manifest, link map and [header policy](../public/_headers) agree. Deploy only the reviewed checkout and merchant folders at their respective roots on hosts that apply `_headers` or configure equivalent response headers.
 - [ ] Open the public URL in a fresh browser. Check that HTML, scripts, CSS, SVG and JSON have the correct media types. Check wildcard CORS on the manifest, links and networks. Verify CSP permits the intended peer and router origins and blocks other destinations.
 - [ ] Set `PUBLIC_URL` to the final HTTPS checkout URL. Run the same checker from a clean shell without provider keys. Omit `--local-site` for the public check. Review the full result before submission. A live provider test needs separate approval and may incur charges.
 
