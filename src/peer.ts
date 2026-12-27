@@ -104,7 +104,7 @@ export async function approvedMerchant() {
 	const peer = binding(site, await local("links.json"));
 	if (location.origin === pages.origin) {
 		if (
-			new URL(".", location.href).href !== pages.checkout ||
+			location.origin + location.pathname !== pages.checkout ||
 			peer.merchant !== pages.merchant + studio.id
 		)
 			throw Error("Invalid site");

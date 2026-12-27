@@ -217,6 +217,9 @@ h1 {
 	letter-spacing: -0.05em;
 }
 
+#studioLink {
+	white-space: nowrap;
+}
 .intro p {
 	grid-area: description;
 	max-width: 33rem;

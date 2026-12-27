@@ -2,7 +2,7 @@
 
 Local merchants pay commissions on each sale. Buyers can face surprise fees at checkout. ZeroCut lets a browser concierge compare offers across merchant sites, reject changes to signed terms and simulate a direct booking with 0% platform commission.
 
-[Run the checkout](https://rockaneroll.github.io/zerocut/) · [Visit Oak & Pine](https://rockaneroll.github.io/zerocut-merchant/)
+[Run the checkout](https://rockaneroll.github.io/zerocut/) · [Visit Oak & Pine](https://rockaneroll.github.io/zerocut/merchant/)
 
 Choose **Run demo** without a key, or follow **Visit Oak & Pine** and return with **Pair with dinner at ZeroCut**. Review the $13.75 studio offer and choose **Connect merchant**. Dinner and the workshop total $51.75. All payments and bookings are simulated.
 

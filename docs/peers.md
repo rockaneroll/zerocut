@@ -26,13 +26,13 @@ For a different merchant site, update the origin in `allowed_peers` and the matc
 
 ## GitHub Pages
 
-[ZeroCut](https://rockaneroll.github.io/zerocut/) and [Oak & Pine](https://rockaneroll.github.io/zerocut-merchant/) share the same origin. Treat every project on that origin as trusted. A path allowlist limits application requests but cannot isolate scripts, cookies or storage across projects. Keep keys in tab memory. The published studio has a read-only quote assistant. It checks the public terms locally and can answer questions through a visitor's provider key.
+[ZeroCut](https://rockaneroll.github.io/zerocut/) and [Oak & Pine](https://rockaneroll.github.io/zerocut/merchant/) share the same origin. Treat every project on that origin as trusted. A path allowlist limits application requests but cannot isolate scripts, cookies or storage across projects. Keep keys in tab memory. The published studio has a read-only quote assistant. It checks the public terms locally and can answer questions through a visitor's provider key.
 
-Only the checkout directory can import the studio network at `/zerocut-merchant/shop_oak_pine`. The handoff is a regular link. The optional message channel accepts only the exact studio opener, a matching origin and the checkout's single-use request ID. A framed document stays hidden and does not start the application or register tools.
+Only the checkout directory can import the studio network at `/zerocut/merchant/shop_oak_pine`. The handoff is a regular link. The optional message channel accepts only the exact studio opener, a matching origin and the checkout's single-use request ID. A framed document stays hidden and does not start the application or register tools.
 
 Pages ignores `_headers`. Both documents put a path-scoped CSP and `no-referrer` before any resources. Meta policies cannot enforce `frame-ancestors` or `nosniff`. The startup guard prevents interaction in frames but cannot stop the browser loading the document. Verify the actual media types and wildcard JSON CORS after each deployment. Root hosts retain the response headers.
 
-Build both artifacts with `npm run build:pages -- ../release` into a new directory. The checkout workflow publishes only its checkout folder. The [merchant repository](https://github.com/rockaneroll/zerocut-merchant) builds the merchant folder from the same verified source revision. Run both workflows from reviewed main commits.
+Run `npm run build:pages -- ../release` with a new output directory. The [Pages workflow](../.github/workflows/pages.yml) publishes one artifact from the verified main commit. Checkout owns the root. The studio owns `merchant/`. Each directory contains its own HTML, scripts, manifest, links and networks. The checkout policy allows exactly three studio JSON files and excludes studio scripts. A deployment replaces both sites together.
 
 ## Other static hosts
 
