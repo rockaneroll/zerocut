@@ -1,3 +1,4 @@
+import { conflictTable, receiptTable } from "./evidence.ts";
 import { merchantBuilder } from "./merchant.ts";
 import { money, renderBill } from "./receipts.ts";
 import {
@@ -60,7 +61,20 @@ el("stamp").onclick = () => el("conflict").click();
 el("seal").onclick = () => el("receipt").click();
 for (const b of document.querySelectorAll<HTMLButtonElement>(".close"))
 	b.onclick = () => b.closest("dialog")?.close();
-function report(id: string, badge: string, summary: string, data?: unknown) {
+const payload = el("payload");
+const technical = el("technical");
+function toggleDetails(open: boolean) {
+	payload.hidden = !open;
+	technical.setAttribute("aria-expanded", String(open));
+}
+technical.onclick = () => toggleDetails(payload.hidden === true);
+function report(
+	id: string,
+	badge: string,
+	summary: string,
+	data?: unknown,
+	...evidence: HTMLTableElement[]
+) {
 	const button = el(id) as HTMLButtonElement;
 	button.disabled = !data;
 	const label = required(button.querySelector("b"));
@@ -68,13 +82,11 @@ function report(id: string, badge: string, summary: string, data?: unknown) {
 	button.onclick = () => {
 		el("detailTitle").textContent = button.title;
 		el("detailSummary").textContent = summary;
-		required(detail.querySelector("pre")).textContent = JSON.stringify(
-			data,
-			null,
-			2,
-		);
+		el("plain").replaceChildren(...evidence);
+		toggleDetails(!evidence.length);
+		payload.textContent = JSON.stringify(data, null, 2);
 		detail.showModal();
-		required(detail.querySelector("pre")).scrollTop = 0;
+		payload.scrollTop = 0;
 		detail.scrollTop = 0;
 	};
 }
@@ -146,11 +158,11 @@ async function update(sign: boolean) {
 	status.textContent = sign ? "Signing mandate…" : "No active mandate";
 	try {
 		const [bill, draft] = await Promise.all([
-			previewBill(options, peer),
+			peer ? previewBill(options, peer) : undefined,
 			sign ? authorize(options, peer) : undefined,
 		]);
 		if (version !== revision) return;
-		renderBill(peer?.category, bill);
+		if (bill) renderBill(peer?.category, bill, true);
 		if (draft) {
 			signed = draft;
 			mandateReport(draft.mandate);
@@ -239,6 +251,14 @@ async function checkout(text?: string) {
 	const demo = el("demo");
 	progress.hidden = false;
 	progress.textContent = "Checking the signed spending limit…";
+	const refusals: {
+		merchant: string;
+		total: number;
+		violations: Extract<
+			Telemetry,
+			{ kind: "blocked" }
+		>["conflict"]["violations"];
+	}[] = [];
 	let merchant = "";
 	let quoted: Extract<Telemetry, { kind: "quote" }> | undefined;
 	const quotes: unknown[] = [];
@@ -272,8 +292,13 @@ async function checkout(text?: string) {
 				progress.textContent = merchant + " blocked · " + issues;
 				status.textContent = "Offer blocked";
 				el("stamp").hidden = el("record").hidden = false;
-				el("stampReason").textContent = e.conflict.violations.some(
-					(v) => v.rule === "SURGE",
+				refusals.push({
+					merchant,
+					total: required(quoted).quote.total,
+					violations: e.conflict.violations,
+				});
+				el("stampReason").textContent = refusals.some((r) =>
+					r.violations.some((v) => v.rule === "SURGE"),
 				)
 					? "SURGE / POLICY"
 					: "POLICY";
@@ -295,13 +320,25 @@ async function checkout(text?: string) {
 						" + fee " +
 						money(quote.fee);
 				}
-				el("route").textContent = merchant + " rejected · " + issues;
+				el("route").textContent =
+					refusals.length > 1
+						? "Also blocked · " +
+							merchant +
+							" · " +
+							money(required(quoted).quote.total)
+						: merchant + " rejected · " + issues;
 
 				report(
 					"conflict",
 					"Blocked",
 					merchant + " was blocked before payment. Check " + issues + ".",
-					e.conflict,
+					{ ...e.conflict, offers: refusals },
+					...refusals.map((r) => {
+						const table = conflictTable(r.violations);
+						table.createCaption().textContent =
+							r.merchant + " · " + money(r.total);
+						return table;
+					}),
 				);
 				break;
 			}
@@ -343,12 +380,17 @@ async function checkout(text?: string) {
 				report(
 					"receipt",
 					"Verified",
-					"Both ES256 signatures verified. No real charges.",
+					"Both signatures verified for " +
+						bill.restaurant +
+						" and " +
+						bill.merchant +
+						". The quote counts toward the total. No real charges.",
 					{
 						total: outcome.total,
 						receipts: outcome.receipts,
 						publicKey: e.key,
 					},
+					receiptTable(query.claims.cents, booking.claims.cents, outcome.total),
 				);
 				el("phase").textContent = "Settled · USD";
 				el("live").textContent = "Complete";

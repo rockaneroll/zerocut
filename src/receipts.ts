@@ -18,7 +18,11 @@ function line(
 	value.textContent = cents === undefined ? "—" : money(cents);
 	list.append(term, value);
 }
-export function renderBill(selected?: Bill["category"], bill?: Bill) {
+export function renderBill(
+	selected?: Bill["category"],
+	bill?: Bill,
+	estimate = false,
+) {
 	for (const type of ["legacy", "direct"] as const) {
 		const article = document.getElementById(type) as HTMLElement;
 		article.classList.toggle(
@@ -47,9 +51,10 @@ export function renderBill(selected?: Bill["category"], bill?: Bill) {
 		line(items, "Platform fee", side?.fee);
 		const total = document.createElement("dl");
 		total.className = "total";
-		line(total, "You pay", side?.total);
+		line(total, estimate ? "Estimate" : "You pay", side?.total);
 		const net = document.createElement("dl");
-		net.className = side?.rate === 0 ? "net commission-free" : "net";
+		net.className =
+			!estimate && side?.rate === 0 ? "net commission-free" : "net";
 		line(
 			net,
 			side ? side.rate + "% commission" : "Commission",

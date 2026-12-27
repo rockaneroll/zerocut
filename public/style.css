@@ -216,9 +216,7 @@ h1 {
 	line-height: 1;
 	letter-spacing: -0.05em;
 }
-h1 i {
-	font-weight: 400;
-}
+
 .intro p {
 	grid-area: description;
 	max-width: 33rem;
@@ -567,6 +565,58 @@ dialog::backdrop,
 .close:hover {
 	background: light-dark(oklch(0.89 0.006 85), oklch(0.29 0.006 85));
 }
+#approval h2 {
+	font: 400 var(--title) / 1.08 var(--serif);
+	letter-spacing: -0.04em;
+}
+#technical::after {
+	content: "+";
+	font: var(--body) var(--mono);
+}
+#technical[aria-expanded="true"]::after {
+	content: "−";
+}
+#technical {
+	display: flex;
+	justify-content: space-between;
+	width: 100%;
+	cursor: pointer;
+	font-size: var(--compact);
+	font-weight: 650;
+	padding: var(--two) 0;
+	border-top: 1px solid;
+}
+#plain caption {
+	text-align: left;
+	font-weight: 650;
+	overflow-wrap: anywhere;
+	padding-bottom: var(--one);
+}
+#plain table {
+	border-collapse: collapse;
+	width: 100%;
+	table-layout: fixed;
+	margin-bottom: var(--two);
+	font-size: var(--compact);
+}
+#plain th,
+#plain td {
+	padding: var(--one) var(--one) var(--one) 0;
+	text-align: left;
+	overflow-wrap: anywhere;
+	border-top: 1px solid var(--hair);
+}
+#plain td:not(:first-child) {
+	font: var(--caption) / 1.5 var(--mono);
+}
+#plain th:first-child {
+	width: 28%;
+}
+#plain td:last-child,
+#plain th:last-child {
+	text-align: right;
+	padding-right: 0;
+}
 dialog p,
 #config p,
 .workspace p {
@@ -597,6 +647,11 @@ dialog select,
 	min-height: 3rem;
 	margin-top: var(--one);
 	border: 1px solid var(--muted);
+}
+#business::placeholder,
+#price::placeholder,
+#request::placeholder {
+	font-size: var(--compact);
 }
 ::placeholder {
 	color: var(--muted);
@@ -636,6 +691,14 @@ pre {
 }
 #useKit {
 	width: 100%;
+}
+#kitHint {
+	margin: var(--one) 0;
+	font-size: var(--compact);
+	font-weight: 600;
+}
+#builderStatus {
+	text-align: right;
 }
 #useKit:disabled {
 	background: light-dark(oklch(0.89 0.006 85), oklch(0.29 0.006 85));
@@ -812,7 +875,7 @@ pre {
 		font-size: clamp(var(--title), 8vw, var(--display));
 		text-wrap: balance;
 	}
-	.intro h1 i {
+	.intro h1 span {
 		display: block;
 	}
 	.intro img {
