@@ -8,6 +8,7 @@ import {
 	previewBill,
 	Declined,
 } from "./runtime.ts";
+import { concierge, requestLimits } from "./concierge.ts";
 import { configure } from "./model.ts";
 
 import type { Listing } from "./discovery.ts";
@@ -28,7 +29,10 @@ function required<T>(value: T | null | undefined): T {
 const trigger = el("run") as HTMLButtonElement;
 const status = el("startup");
 const detail = el("detail") as HTMLDialogElement;
-const setSummary = configure();
+const { setSummary, client } = configure();
+const send = el("send") as HTMLButtonElement;
+const requestInput = el("request") as HTMLInputElement;
+const reply = el("reply");
 
 const reasons: Record<string, string> = {
 	SURGE: "hidden fee",
@@ -89,6 +93,7 @@ let signed: Authorization | undefined;
 let revision = 0;
 let ready = false;
 function reset() {
+	reply.textContent = "";
 	for (const [id] of rows) report(id, "—", "");
 	el("stamp").hidden = el("seal").hidden = el("record").hidden = true;
 	el("route").textContent = "";
@@ -129,7 +134,7 @@ async function update(sign: boolean) {
 	const version = ++revision;
 	reset();
 	signed = undefined;
-	trigger.disabled = true;
+	send.disabled = trigger.disabled = true;
 	if (!ready) {
 		el("problem").hidden = false;
 		return;
@@ -151,7 +156,7 @@ async function update(sign: boolean) {
 	} catch {
 		if (version === revision) status.textContent = "No active mandate";
 	} finally {
-		if (version === revision) trigger.disabled = false;
+		if (version === revision) send.disabled = trigger.disabled = false;
 	}
 }
 merchantBuilder((next) => {
@@ -186,13 +191,37 @@ try {
 function busy(value: boolean) {
 	for (const input of [
 		trigger,
+		send,
+		requestInput,
+		el("settings") as HTMLButtonElement,
 		...controls,
 		el("builderTab") as HTMLButtonElement,
 		el("removePeer") as HTMLButtonElement,
 	])
 		input.disabled = value;
 }
-trigger.onclick = async () => {
+trigger.onclick = () => checkout();
+el("ask").onsubmit = (e) => {
+	e.preventDefault();
+	const text = requestInput.value.trim();
+	if (!text) {
+		reply.textContent = "Enter a request or choose Run demo.";
+		return;
+	}
+	const limits = requestLimits(text, values());
+	if (!limits) {
+		reply.textContent = "Use one of the spending and walking limits below.";
+		return;
+	}
+	(el("cap") as HTMLSelectElement).value = String(limits.cap);
+	(el("cancel") as HTMLSelectElement).value = limits.cancellation;
+	(el("distance") as HTMLSelectElement).value = String(
+		limits.maxDistanceMeters,
+	);
+	signed = undefined;
+	void checkout(text);
+};
+async function checkout(text?: string) {
 	if (trigger.disabled) return;
 	busy(true);
 	const prepared =
@@ -333,9 +362,20 @@ trigger.onclick = async () => {
 			await new Promise((r) => setTimeout(r, e.kind === "blocked" ? 900 : 330));
 	};
 	try {
-		await run(event, peer, prepared ?? (await authorize(values(), peer)));
+		const auth = prepared ?? (await authorize(values(), peer));
+		if (!text) await run(event, peer, auth);
+		else {
+			reply.textContent = await concierge(text, client(), auth, peer, event);
+			if (el("seal").hidden) {
+				progress.hidden = true;
+				el("live").textContent = "No booking";
+				el("phase").textContent = "Unconfirmed";
+				status.textContent = "No booking confirmed";
+			}
+		}
 	} catch (error) {
 		const declined = error instanceof Declined;
+		if (text) reply.textContent = "Local simulation · No booking confirmed.";
 		demo.dataset.step = declined ? "declined" : "error";
 		progress.hidden = true;
 		el("problem").hidden = false;
@@ -349,4 +389,4 @@ trigger.onclick = async () => {
 		buttonLabel.textContent = "Run again";
 		busy(false);
 	}
-};
+}

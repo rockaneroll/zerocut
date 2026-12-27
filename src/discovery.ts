@@ -17,6 +17,17 @@ export const parameters = {
 	properties: {},
 	additionalProperties: false,
 };
+export const router = {
+	byok_router: "https://api.openai.com/v1",
+	model: "gpt-4o-mini",
+};
+export const actions = {
+	agentTools: ["read_offers", "evaluate_offers", "propose_booking"],
+	effects: {
+		read: ["read_offers", "evaluate_offers"],
+		irreversible: ["propose_booking"],
+	},
+};
 export const policy = {
 	llm_router: { mock: true, model: "local" },
 	peer_policy: { mode: "allowlist", deny_origins: [] },
@@ -32,7 +43,9 @@ type Site = {
 	webmcp: ReturnType<typeof descriptor>;
 	brand: string;
 	networks: Reference[];
-} & typeof policy;
+} & Omit<typeof policy, "llm_router"> & {
+		llm_router: typeof policy.llm_router | typeof router;
+	};
 type Tool = {
 	name: string;
 	function: { description: string; parameters: typeof parameters };
@@ -131,6 +144,9 @@ export function validateManifest(value: unknown) {
 				brand: site.brand,
 				networks: site.networks,
 				...policy,
+				...(site.networks[0]?.name === "dowhat"
+					? { llm_router: router, actions }
+					: {}),
 				allowed_peers,
 				webmcp: descriptor(tool),
 			}),
@@ -251,6 +267,7 @@ export async function discover(load: (file: string) => Promise<unknown>) {
 	const [first, standard] = offers;
 	check(first?.id === "arena" && standard?.id === "karpak" && prepaid);
 	return {
+		graph: root,
 		dinner,
 		first,
 		standard,

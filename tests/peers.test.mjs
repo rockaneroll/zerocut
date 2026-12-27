@@ -269,3 +269,17 @@ test("streaming limits count bytes even for syntactically valid JSON", async (t)
 	});
 	assert.equal(result, "Network too large");
 });
+
+test("a configured router key never accompanies merchant discovery", async (t) => {
+	const { page: p, target, visits } = await setup(t);
+	const key = crypto.randomUUID();
+	await p.click("#settings");
+	await p.fill("#key", key);
+	await p.click("#save");
+	await p.click("#builderTab");
+	await p.fill("#peerURL", target);
+	await p.click("#connect");
+	await p.waitForSelector("#run:enabled");
+	assert.equal(visits.length, 3);
+	assert.ok(!JSON.stringify(visits).includes(key));
+});

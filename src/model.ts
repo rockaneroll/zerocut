@@ -1,5 +1,6 @@
+import { router } from "./discovery.ts";
 const bases = {
-	chat: "https://api.openai.com/v1",
+	chat: router.byok_router,
 	messages: "https://api.anthropic.com/v1",
 	router: "https://openrouter.ai/api/v1",
 };
@@ -10,9 +11,46 @@ type Profile = {
 	base: string;
 	messages: boolean;
 };
+export type Client = {
+	messages: boolean;
+	ask: (payload: object) => Promise<unknown>;
+};
+async function query(current: Profile, payload: object, cancel?: AbortSignal) {
+	const headers = new Headers({ "Content-Type": "application/json" });
+	if (current.messages) {
+		headers.set("x-api-key", current.key);
+		headers.set("anthropic-version", "2023-06-01");
+		headers.set("anthropic-dangerous-direct-browser-access", "true");
+	} else headers.set("Authorization", "Bearer " + current.key);
+	const body = JSON.stringify({ model: current.model, ...payload });
+	if (body.includes(current.key) || body.length > 64000)
+		throw Error("Invalid request");
+	const timeout = AbortSignal.timeout(10000);
+	const response = await fetch(
+		current.base + (current.messages ? "/messages" : "/chat/completions"),
+		{
+			method: "POST",
+			headers,
+			credentials: "omit",
+			redirect: "error",
+			referrerPolicy: "no-referrer",
+			cache: "no-store",
+			signal: cancel ? AbortSignal.any([cancel, timeout]) : timeout,
+			body,
+		},
+	);
+	if (!response.ok) throw Error("Unavailable");
+	const raw = await response.text();
+	if (raw.length > 64000 || raw.includes(current.key))
+		throw Error("Invalid response");
+	const parsed = JSON.parse(raw);
+	if (JSON.stringify(parsed).includes(current.key))
+		throw Error("Invalid response");
+	return parsed;
+}
 export function configure() {
 	const get = (id: string) => document.getElementById(id) as HTMLInputElement;
-	const config = document.getElementById("config") as HTMLDialogElement;
+	const config = get("config");
 	const provider = get("provider"),
 		endpoint = get("endpoint"),
 		model = get("model"),
@@ -32,10 +70,19 @@ export function configure() {
 			? "Send cost summary to " + new URL(profile.base).origin
 			: "";
 		explain.disabled = false;
+		get("mode").textContent = profile
+			? "Send to " + new URL(profile.base).host
+			: "Local simulation";
 	}
 	endpoint.value = bases.chat;
 	provider.onchange = () => {
 		endpoint.value = bases[provider.value as keyof typeof bases];
+		model.value =
+			provider.value === "chat"
+				? router.model
+				: provider.value === "messages"
+					? "claude-sonnet-4-5"
+					: "openai/gpt-4o-mini";
 		key.value = "";
 	};
 	endpoint.oninput = () => {
@@ -44,13 +91,13 @@ export function configure() {
 	get("settings").onclick = () => {
 		error.hidden = true;
 		provider.value = profile?.provider ?? "chat";
-		model.value = profile?.model ?? "";
+		model.value = profile?.model ?? router.model;
 		endpoint.value = profile?.base ?? bases.chat;
 		key.value = "";
 		get("forget").disabled = !profile;
-		config.showModal();
+		config.showPopover();
 	};
-	config.onclose = () => {
+	config.onbeforetoggle = () => {
 		key.value = "";
 	};
 	get("save").onclick = () => {
@@ -77,7 +124,7 @@ export function configure() {
 				messages: provider.value === "messages",
 			};
 			key.value = "";
-			config.close();
+			config.hidePopover();
 			update();
 		} catch {
 			error.textContent = "Enter a trusted HTTPS endpoint, model ID and key.";
@@ -89,7 +136,7 @@ export function configure() {
 		model.value = key.value = "";
 		endpoint.value = bases.chat;
 		provider.value = "chat";
-		config.close();
+		config.hidePopover();
 		update();
 	};
 	explain.onclick = async () => {
@@ -100,41 +147,21 @@ export function configure() {
 		explain.disabled = true;
 		output.textContent = "Requesting explanation…";
 		try {
-			const headers = new Headers({ "Content-Type": "application/json" });
-			if (current.messages) {
-				headers.set("x-api-key", current.key);
-				headers.set("anthropic-version", "2023-06-01");
-				headers.set("anthropic-dangerous-direct-browser-access", "true");
-			} else headers.set("Authorization", "Bearer " + current.key);
-			const response = await fetch(
-				current.base + (current.messages ? "/messages" : "/chat/completions"),
+			const data = await query(
+				current,
 				{
-					method: "POST",
-					headers,
-					credentials: "omit",
-					redirect: "error",
-					referrerPolicy: "no-referrer",
-					cache: "no-store",
-					signal: AbortSignal.any([
-						controller.signal,
-						AbortSignal.timeout(15000),
-					]),
-					body: JSON.stringify({
-						model: current.model,
-						max_tokens: 180,
-						messages: [
-							{
-								role: "user",
-								content:
-									"Explain this simulated comparison in two short English sentences. " +
-									summary,
-							},
-						],
-					}),
+					max_tokens: 180,
+					messages: [
+						{
+							role: "user",
+							content:
+								"Explain this simulated comparison in two short English sentences. " +
+								summary,
+						},
+					],
 				},
+				controller.signal,
 			);
-			if (!response.ok) throw Error();
-			const data = await response.json();
 			const text = current.messages
 				? data.content?.[0]?.text
 				: data.choices?.[0]?.message?.content;
@@ -153,8 +180,18 @@ export function configure() {
 			if (!controller.signal.aborted) explain.disabled = false;
 		}
 	};
-	return (value: string) => {
-		summary = value;
-		update();
+	return {
+		client(): Client | undefined {
+			const selected = profile;
+			if (!selected) return;
+			return {
+				messages: selected.messages,
+				ask: (payload) => query(selected, payload),
+			};
+		},
+		setSummary(value: string) {
+			summary = value;
+			update();
+		},
 	};
 }
