@@ -22,13 +22,13 @@
 <section id="demo">
 <div class="intro">
 <div class="eyebrow">Local commerce <span>/</span> Tonight · 3 hours</div>
-<h1>Dinner &amp; <i id="activity">a print workshop.</i></h1>
+<h1>Dinner &amp; <span id="activity">a print workshop.</span></h1>
 <p>One basket, two prices. See what you save on fees and how much more stays with local merchants.</p>
 <img src="./print.svg" width="380" height="166" alt="">
 </div>
 <form id="ask">
 <label for="request">Ask DoWhat <span id="mode">Local simulation</span></label>
-<input id="request" data-agent-check="input" autocomplete="off" maxlength="400" placeholder="Dinner and a workshop under $60">
+<input id="request" data-agent-check="input" autocomplete="off" maxlength="400" placeholder="Try dinner under $60, within 500 m">
 <button class="outline" id="send" data-agent-check="send" disabled>Send</button>
 </form>
 <p id="reply" role="status"></p>
@@ -67,11 +67,12 @@
 <div class="workspace">
 <article>
 <h2>Business details</h2>
-<label>Business name<input id="business" placeholder="Oak &amp; Pine" maxlength="48"></label>
+<label>Business name<input id="business" placeholder="e.g. Oak &amp; Pine" maxlength="48"></label>
 <label>Business type<select id="category"><option value="restaurant">Restaurant</option><option value="service">Local service</option><option value="parking">Parking lot</option></select></label>
-<label>Price in USD<input id="price" inputmode="decimal" placeholder="18.50"></label>
+<label>Price in USD<input id="price" inputmode="decimal" placeholder="e.g. 18.50"></label>
 <label>Cancellation<select id="cancellation"><option value="free">Free cancellation</option><option value="none">Non-refundable</option></select></label>
-<button id="useKit" class="primary" disabled>Use in checkout</button>
+<button id="useKit" class="primary" aria-describedby="kitHint" disabled>Use in checkout</button>
+<p id="kitHint" role="status"></p>
 <p>Choose a file to preview it. Download all six into one folder and load <code>webmcp.js</code> from the page. Pricing is simulated.</p>
 <section id="peerPanel">
 <h3>Connect a published merchant</h3>
@@ -88,9 +89,11 @@
 </article>
 </div>
 </section>
-<footer><span>DoWhat × KarPak　/　Local simulation</span><span id="startup" role="status">Loading site data…</span></footer>
+<footer><span>DoWhat × KarPak　/　Local simulation</span><span id="startup" role="status">Loading site data…</span><small id="builderStatus" hidden>Merchant Builder</small></footer>
 </main>
-<dialog id="detail" aria-labelledby="detailTitle"><div class="dialogHead"><h2 id="detailTitle"></h2><button class="close" aria-label="Close details">×</button></div><p id="detailSummary"></p><pre></pre></dialog>
+<dialog id="detail" aria-labelledby="detailTitle"><div class="dialogHead"><h2 id="detailTitle"></h2><button class="close" aria-label="Close details">×</button></div><p id="detailSummary"></p>
+<div id="plain"></div>
+<button id="technical" aria-controls="payload" aria-expanded="false">Technical details</button><pre id="payload" hidden></pre></dialog>
 <dialog id="approval" aria-labelledby="approvalTitle">
 <h2 id="approvalTitle">Confirm simulated booking?</h2>
 <p id="proposal"></p>

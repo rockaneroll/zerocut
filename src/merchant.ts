@@ -10,6 +10,8 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 	function show(open: boolean) {
 		builder.hidden = !open;
 		demo.hidden = open;
+		get("startup").hidden = open;
+		get("builderStatus").hidden = !open;
 		demoTab.classList.toggle("active", !open);
 		builderTab.classList.toggle("active", open);
 		demoTab.setAttribute("aria-pressed", String(!open));
@@ -26,7 +28,13 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 		cancellation = get("cancellation"),
 		files = get("files"),
 		label = get("validity"),
-		preview = get("preview");
+		preview = get("preview"),
+		hint = get("kitHint");
+	function status(text: string, guidance: string) {
+		label.textContent = text;
+		get("builderStatus").textContent = "Merchant Builder · " + text;
+		hint.textContent = guidance;
+	}
 	let selected = "";
 	const use = get("useKit"),
 		connect = get("connect"),
@@ -34,6 +42,8 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 	const attach = async (load: () => Promise<Listing>) => {
 		demoTab.disabled = connect.disabled = use.disabled = true;
 		error.hidden = true;
+		const guidance = hint.textContent;
+		hint.textContent = "Checking the selected merchant…";
 		try {
 			const peer = await load();
 			select(peer);
@@ -44,6 +54,8 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 				"Merchant unavailable. Check the approved URL, CORS and published data.";
 			error.hidden = false;
 		} finally {
+			if (hint.textContent === "Checking the selected merchant…")
+				hint.textContent = guidance;
 			demoTab.disabled = connect.disabled = false;
 			use.disabled = !files.children.length;
 		}
@@ -54,7 +66,14 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 	function refresh() {
 		files.replaceChildren();
 		use.disabled = true;
-		label.textContent = "Waiting for input";
+		status(
+			"Waiting for input",
+			name.value.trim()
+				? "Enter a price in USD."
+				: price.value
+					? "Enter a business name."
+					: "Enter a business name and price to continue.",
+		);
 		preview.textContent =
 			"Enter a business name and a price to preview your files.";
 		if (!name.value.trim() || !price.value) return;
@@ -70,7 +89,10 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 				attach(() =>
 					merchantQuote(async (file) => JSON.parse(output[file] ?? "")),
 				);
-			label.textContent = "Schema valid";
+			status(
+				"Schema valid",
+				"Ready to preview in checkout. No files will be published.",
+			);
 			for (const [filename, content] of Object.entries(output)) {
 				const row = document.createElement("div");
 				const button = document.createElement("button");
@@ -97,9 +119,9 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 				buttons.find((b) => b.textContent === selected) ?? buttons[0];
 			active?.click();
 		} catch (e) {
-			label.textContent = "Invalid input";
 			preview.textContent =
 				e instanceof Error ? e.message : "Invalid node details.";
+			status("Invalid input", preview.textContent);
 		}
 	}
 	for (const control of [name, category, price, cancellation])
