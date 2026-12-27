@@ -23,7 +23,7 @@
       "name": "karpak",
       "front_man": "karpak_quote",
       "hocon": "./karpak.network.json",
-      "description": "Harbor Press at KarPak Harbor Lot offers a printmaking workshop."
+      "description": "Harbor Press offers a printmaking workshop."
     }
   ],
   "llm_router": {

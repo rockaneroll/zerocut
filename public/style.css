@@ -421,8 +421,18 @@ dd {
 	padding: var(--three) var(--two) 0;
 	gap: var(--three);
 }
+#breakdown {
+	font-family: var(--mono);
+	font-size: var(--caption);
+	margin-block: var(--one);
+}
 #route {
-	flex: auto;
+	color: var(--muted);
+}
+#evidence {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	flex: 1;
 	font-size: var(--compact);
 	line-height: 1.5;
 }
@@ -722,7 +732,7 @@ pre {
 	#record {
 		flex-wrap: wrap;
 	}
-	#route {
+	#evidence {
 		flex: 1;
 	}
 	#seal {
@@ -926,7 +936,7 @@ pre {
 		gap: var(--two);
 		padding-inline: 0;
 	}
-	#route {
+	#evidence {
 		flex-basis: 45%;
 		font-size: var(--caption);
 	}

@@ -1,5 +1,6 @@
 export const commissionPercent = 28;
-export function comparison(dinner: number, second: number, fee: number) {
+export const platformFee = 2000;
+export function comparison(dinner: number, second: number, fee = platformFee) {
 	if (
 		![dinner, second, fee].every(
 			(n) => Number.isSafeInteger(n) && n >= 0 && n <= 100000000,

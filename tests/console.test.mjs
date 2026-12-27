@@ -199,7 +199,8 @@ test("the last decline names only the affected node and violated rules", async (
 	await p.getByRole("alert").waitFor();
 	await p.click("#conflict");
 	const reason = await p.locator("#detailSummary").innerText();
-	assert.match(reason, /KarPak Harbor Lot/);
+	assert.match(reason, /^Harbor Press was blocked before payment\./);
+	assert.doesNotMatch(reason, /Harbor\s+Lot/i);
 	assert.match(reason, /cancellation/i);
 	assert.doesNotMatch(reason, /surge|fee|budget/i);
 });

@@ -96,7 +96,10 @@ function reset() {
 	reply.textContent = "";
 	for (const [id] of rows) report(id, "—", "");
 	el("stamp").hidden = el("seal").hidden = el("record").hidden = true;
-	el("route").textContent = "";
+	el("route").textContent =
+		el("rejected").textContent =
+		el("breakdown").textContent =
+			"";
 	el("demo").dataset.step = "ready";
 	el("problem").hidden = true;
 	benefit.hidden = progress.hidden = true;
@@ -237,6 +240,7 @@ async function checkout(text?: string) {
 	progress.hidden = false;
 	progress.textContent = "Checking the signed spending limit…";
 	let merchant = "";
+	let quoted: Extract<Telemetry, { kind: "quote" }> | undefined;
 	const quotes: unknown[] = [];
 	const event = async (e: Telemetry) => {
 		demo.dataset.step = e.kind;
@@ -250,6 +254,7 @@ async function checkout(text?: string) {
 				break;
 			case "quote":
 				merchant = e.node.name;
+				quoted = e;
 				progress.textContent = "Checking " + merchant + " against the mandate…";
 				status.textContent = merchant + " · " + money(e.quote.total);
 				quotes.push(e.body);
@@ -272,6 +277,24 @@ async function checkout(text?: string) {
 				)
 					? "SURGE / POLICY"
 					: "POLICY";
+				if (quoted && !el("rejected").textContent) {
+					const { quote } = quoted;
+					el("rejected").textContent =
+						merchant +
+						" · " +
+						(quote.cancellation === "none"
+							? "Non-refundable"
+							: "Free cancellation") +
+						" · " +
+						money(quote.total);
+					el("breakdown").textContent =
+						"Dinner " +
+						money(quote.dinner) +
+						" + workshop " +
+						money(required(quote.service)) +
+						" + fee " +
+						money(quote.fee);
+				}
 				el("route").textContent = merchant + " rejected · " + issues;
 
 				report(
@@ -302,13 +325,13 @@ async function checkout(text?: string) {
 				const credit = money(query.claims.cents);
 				el("record").hidden = el("seal").hidden = false;
 				el("reference").textContent = booking.claims.transaction.slice(0, 8);
-				el("route").textContent +=
-					" → " + merchant + " · " + bill.distance + " m";
+				el("route").textContent =
+					"Rerouted to " + merchant + " · " + bill.distance + " m";
 				const saved = money(bill.legacy.total - outcome.total);
 				const kept = money(bill.direct.net - bill.legacy.net);
 				const totals = benefit.querySelectorAll("b");
 				required(totals[0]).textContent = saved;
-				required(totals[1]).textContent = kept + " more";
+				required(totals[1]).textContent = kept;
 				report(
 					"frames",
 					"Settled",
