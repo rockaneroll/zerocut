@@ -17,7 +17,9 @@
 		"start": "npm run build && node scripts/server.mjs",
 		"peer": "node scripts/peer.mjs",
 		"screenshots": "npm run build && node scripts/screenshots.mjs",
-		"hygiene": "node scripts/hygiene.mjs"
+		"hygiene": "node scripts/hygiene.mjs",
+		"preflight": "npm run check && node scripts/preflight.mjs",
+		"dev": "npm run build && node scripts/server.mjs --development"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.11",

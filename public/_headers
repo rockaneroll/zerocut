@@ -1,2 +1,5 @@
 /*
   Access-Control-Allow-Origin: *
+  Content-Security-Policy: default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'self' http://127.0.0.1:4174; connect-src 'self' https://api.openai.com https://api.anthropic.com https://openrouter.ai http://127.0.0.1:4174
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

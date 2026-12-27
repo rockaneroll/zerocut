@@ -17,7 +17,17 @@ npm start
 
 Initial setup needs network access for missing packages and browser files. On minimal Linux systems, add `--with-deps` to the browser installation command to install system libraries. The check covers types, lint, the static build, unit and browser tests, public manifests, CORS and source hygiene.
 
-Open `http://127.0.0.1:4173` and select **Run demo**. No API key or remote service is needed. For a guided tour, follow the [110-second walkthrough](docs/demo-script.md).
+Open `http://127.0.0.1:4173` and select **Run demo**. This one-click simulation always runs locally, even with a model configured. For a guided tour, follow the [110-second walkthrough](docs/demo-script.md).
+
+## Ask the concierge
+
+In **Ask DoWhat**, enter “Dinner and a print workshop tonight, under $60, free cancellation, within 500 m” and select **Send**. With no key, the browser runs a labeled local simulation. Review the merchant, total and terms. Choose **Confirm booking** to complete the simulation or cancel to leave the balance untouched.
+
+Requests use the selected basket and the checkout presets. Pick a strict cap of $45, $60 or $80 and a walking limit of 250, 500 or 1,000 m. Omitted limits keep their current values. Check the controls before confirming.
+
+For a model-driven concierge, open **Model (BYOK)** and save a trusted endpoint, model ID and key for this tab. **Send** shares your request, signed limits, published instructions and action results, including offer details, with the selected router. The model can read offers, ask the browser to evaluate them and propose a booking. Only you can confirm it. If the router fails before approval, a local comparison can still run without booking.
+
+**Explain this run** shares the completed cost summary with that router. Provider charges may apply. Credentials go only to the selected router. **Clear key** or reload to forget them. The production policy allows the three preset router origins. For a trusted custom HTTPS origin with browser access, use `npm run dev` locally.
 
 ## One basket, two receipts
 
@@ -77,7 +87,7 @@ flowchart LR
 
 The [architecture](docs/architecture.md) describes the local AP2 profile, cryptographic checks and x402 v2 offer-and-receipt exchange. Discovery can cross origins. Signing, evaluation and settlement run in the browser. No reservation, transfer or wallet connection occurs.
 
-**Model (BYOK)** is optional. Save a trusted HTTPS endpoint, model and key in tab memory. Only **Explain this run** sends the summary and key to that provider. Browser access must be supported and provider charges may apply. The response cannot authorize payment. Select **Clear key** or reload to forget the credential.
+To check the production build, follow the [submission checklist](docs/submission-checklist.md) to install the external checker, then run `npm run preflight`. This includes the full project checks and an official Stage 1 browser run on a local port.
 
 ## License and scope
 
