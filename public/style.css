@@ -1168,3 +1168,65 @@ pre {
 .incoming #peerURL {
  font-size:var(--compact);
 }
+.incoming #peerPanel label {
+	display: none;
+}
+.incoming #connect {
+	background: var(--stamp);
+	border-color: var(--ink);
+	min-height: 3rem;
+}
+#sourceAddress {
+	font-size: var(--caption);
+	color: var(--muted);
+}
+#importTerms {
+	margin: var(--three) 0;
+	padding: var(--two);
+	border-top: 3px solid;
+	border-bottom: 1px dashed var(--muted);
+	background: var(--slip);
+}
+#importTerms .rule {
+	padding: 0 0 var(--one);
+}
+#importTerms p {
+	margin: 0;
+}
+#importTerms b {
+	font: bold var(--body) var(--mono);
+}
+#experiments {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: var(--two);
+	margin-top: var(--two);
+	font-size: var(--compact);
+}
+#assumptions {
+	max-width: 36rem;
+}
+#assumptions summary {
+	cursor: pointer;
+}
+#assumptions p {
+	margin: var(--two) 0;
+}
+#assumptions div {
+	display: flex;
+	align-items: flex-end;
+	gap: var(--two);
+	flex-wrap: wrap;
+}
+#assumptions select {
+	display: block;
+	width: 100%;
+	font: bold var(--body) var(--mono);
+	border-bottom: 1px solid;
+}
+#assumptions select, #experiments button, #assumptions summary {
+	min-height: 2.5rem;
+	line-height: 2.5rem;
+}

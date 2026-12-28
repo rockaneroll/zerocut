@@ -616,3 +616,33 @@ test("every simulated change blocks settlement and requires separate approval to
 	assert.match(await p.innerText("#direct"), /52\.00/);
 	assert.deepEqual(errors, []);
 });
+
+test("the consumer handoff states the workshop, full terms and source once before consent", async (t) => {
+	const { p, visits, errors } = await browser(t, 390);
+	await p.goto(shop);
+	await p.click("#checkout");
+	await p.waitForSelector("#builder:visible");
+	const panel = await p.innerText("#builder");
+	for (const term of [
+		/Oak & Pine/,
+		/print workshop/i,
+		/13\.75/,
+		/free cancellation/i,
+		/180 m/,
+		/no.+charge/i,
+		/three public files/i,
+	])
+		assert.match(panel, term);
+	assert.doesNotMatch(panel, /builder|zerocut-init|approved merchant url/i);
+	assert.equal(await p.isVisible("#peerURL"), false);
+	assert.ok(await p.isVisible("#connect"));
+	assert.deepEqual(visits, []);
+	assert.equal((panel.match(/rockaneroll\.github\.io/g) ?? []).length, 1);
+	await p.click("#demoTab");
+	assert.deepEqual(visits, []);
+	assert.ok(!(await p.isVisible("#selected")));
+	await p.click("#builderTab");
+	assert.ok(await p.isEditable("#peerURL"));
+	assert.ok(await p.isVisible("#business"));
+	assert.deepEqual(errors, []);
+});

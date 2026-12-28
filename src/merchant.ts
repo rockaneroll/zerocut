@@ -17,6 +17,12 @@ export function merchantBuilder(
 		builderTab = get("builderTab");
 	function show(open: boolean, incoming = false) {
 		builder.classList.toggle("incoming", incoming);
+		get("builderKicker").textContent = incoming
+			? "Dinner pairing / Review"
+			: "zerocut-init";
+		builderTab.hidden = incoming;
+		demoTab.textContent = incoming ? "Back to checkout" : "Live Checkout";
+		get("importTerms").hidden = true;
 		get("builderTitle").textContent = incoming
 			? "Review this merchant"
 			: "Merchant Node Builder";
@@ -95,15 +101,18 @@ export function merchantBuilder(
 			if (requested && address.name === requested) {
 				show(true, true);
 				get("sourceAddress").textContent =
-					"Approved site · " +
-					new URL(".", address.merchant).href +
-					(address.name === studio.id
-						? " · " +
-							studio.name +
-							" · $" +
-							(studio.price / 100).toFixed(2) +
-							" · Free cancellation"
-						: "");
+					"Approved site · " + new URL(".", address.merchant).href;
+				if (address.name === studio.id) {
+					get("builderTitle").textContent = "Pair dinner with " + studio.name;
+					get("importTerms").hidden = false;
+					get("importPrice").textContent =
+						"$" + (studio.price / 100).toFixed(2);
+					get("importPolicy").textContent =
+						"Free cancellation · " +
+						studio.distanceMeters +
+						" m from dinner · Simulated";
+					document.title = "ZeroCut · " + studio.name;
+				}
 				get("peerURL").value = address.merchant;
 				window.scrollTo(0, 0);
 			}

@@ -23,7 +23,7 @@
 <div class="intro">
 <div class="eyebrow">Local commerce <span>/</span> <time id="when">Tonight</time> · 3 hours</div>
 <h1><span id="meal">Dinner &amp;</span> <span id="activity">a print workshop.</span></h1>
-<p>One basket, two prices. See what you save on fees and how much more stays with local merchants.</p>
+<p>Your agent checks quotes against your signed limits and blocks surprise fees. With 0% commission, more stays with local merchants.</p>
 <img src="./print.svg" width="380" height="166" alt="">
 </div>
 <form id="ask">
@@ -57,6 +57,18 @@
 <button id="seal" hidden><span aria-hidden="true">✓</span> Verified receipt <span id="reference"></span></button>
 </div>
 </section>
+<div id="experiments" hidden>
+<button id="testChange" class="text">Test a $1 price rise</button>
+<details id="assumptions">
+<summary>Adjust comparison fees</summary>
+<p>Illustrative platform rates. The buyer pays the subtotal plus a flat fee. The merchant keeps the subtotal less commission, rounded to cents. These assumptions never change the quoted price or the blocked offer.</p>
+<div>
+<label>Commission<select id="rate"><option value="0">0%</option><option value="10">10%</option><option value="20">20%</option><option value="28" selected>28%</option><option value="35">35%</option></select></label>
+<label>Buyer fee<select id="buyerFee"><option value="0">$0</option><option value="500">$5</option><option value="1000">$10</option><option value="2000" selected>$20</option></select></label>
+<button class="text" id="defaultFees">Reset fees</button>
+</div>
+</details>
+</div>
 <section class="protocol">
 <div class="rule"><h2>Transaction evidence</h2><small id="live">Standby</small></div>
 <div id="inspector"></div>
@@ -64,7 +76,7 @@
 <section id="explanation" hidden><button id="explain" class="outline">Explain this run</button><span id="destination"></span><p id="modelResult" role="status"></p></section>
 </section>
 <section id="builder" hidden>
-<div class="eyebrow">zerocut-init</div>
+<div class="eyebrow" id="builderKicker">zerocut-init</div>
 <h1 id="builderTitle">Merchant Node Builder</h1>
 <p>Publish a read-only quote on your own site. All six files are created in this tab.</p>
 <div class="workspace">
@@ -80,10 +92,14 @@
 <p>Choose a file to preview it. Download all six into one folder and load <code>webmcp.js</code> from the page. Pricing is simulated.</p>
 <section id="peerPanel">
 <h3>Connect a published merchant</h3>
+<div id="importTerms" hidden>
+<div class="rule"><strong>Botanical print workshop</strong><b id="importPrice"></b></div>
+<p id="importPolicy"></p>
+</div>
 <p id="sourceAddress" hidden></p>
 <button id="approved" class="text">Use approved address</button>
 <label>Approved merchant URL<input id="peerURL" type="url" placeholder="Enter the network URL"></label>
-<p>Connect to read three public files from the merchant. No credentials are sent.</p>
+<p>Connect to check three public files from this merchant. No credentials, booking or charge.</p>
 <button class="outline" id="connect">Connect merchant</button>
 <div id="peerError" hidden role="alert"></div>
 </section>
