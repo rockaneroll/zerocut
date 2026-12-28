@@ -1352,3 +1352,9 @@ pre {
  margin: var(--three) 0 var(--one);
  font: bold var(--body)/1.35 var(--mono);
 }
+
+.mast button:disabled {
+ color: var(--muted);
+ border-color: var(--muted);
+ border-bottom-style: dashed;
+}

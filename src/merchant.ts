@@ -136,6 +136,7 @@ export function merchantBuilder(
 			error.hidden = false;
 		}
 	}
+	demoTab.disabled = builderTab.disabled = false;
 	const nameHint = new URLSearchParams(location.search).get("merchant");
 	if (nameHint && /^shop_[a-z0-9_]+$/.test(nameHint)) {
 		if (nameHint === studio.id) {

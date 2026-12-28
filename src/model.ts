@@ -136,6 +136,7 @@ export function configure() {
 		error.hidden = true;
 		key.value = "";
 	};
+	get("settings").disabled = false;
 	get("settings").onclick = () => {
 		error.hidden = true;
 		provider.value = profile?.provider ?? "chat";
