@@ -185,3 +185,66 @@ test("a failed second leg rolls back all staged balances and releases the lock",
 	assert.equal((await s.submit(m, q)).ok, true);
 	assert.equal(s.spent, 5200);
 });
+
+test("a new signed offer below budget cannot silently replace the signed studio selection", async () => {
+	const { authorize } = await import("../src/runtime.ts");
+	const { studio } = await import("../src/peer.ts");
+	const { s, plan, mandate } = await authorize(undefined, studio);
+	const now = Math.floor(Date.now() / 1000);
+	const quote = {
+		restaurant: "ember",
+		node: studio.id,
+		dinner: 3800,
+		service: 1375,
+		fee: 0,
+		total: 5175,
+		currency: "USD",
+		starts: plan.starts,
+		ends: plan.ends,
+		items: plan.items,
+		cancellation: "free",
+		validFrom: now,
+		validUntil: now + 60,
+		distanceMeters: 180,
+	};
+	for (const patch of [
+		{ node: "other" },
+		{ service: 1475, total: 5275 },
+		{ distanceMeters: 179 },
+		{ cancellation: "none" },
+	]) {
+		const result = await s.submit(
+			mandate,
+			await s.offer(mandate, { ...quote, ...patch }),
+		);
+		assert.equal(result.ok, false);
+		assert.equal(s.spent, 0);
+	}
+	assert.ok((await s.submit(mandate, await s.offer(mandate, quote))).ok);
+	assert.equal(s.spent, 5175);
+	const { kit } = await import("../src/builder.ts");
+	const { merchantQuote } = await import("../src/peer.ts");
+	for (const distance of ["", "0", "-1", "2.5", "abc", "100001"])
+		assert.throws(() =>
+			kit({
+				name: "Pine",
+				category: "service",
+				price: "13",
+				cancellation: "free",
+				distance,
+			}),
+		);
+	const output = kit({
+		name: "Pine",
+		category: "service",
+		price: "13",
+		cancellation: "free",
+		distance: "301",
+	});
+	const read = async (file) => JSON.parse(output[file]);
+	assert.equal((await merchantQuote(read)).distanceMeters, 301);
+	const network = await read("shop_pine.network.json");
+	network.metadata.merchant.distanceMeters = 0;
+	output["shop_pine.network.json"] = JSON.stringify(network);
+	await assert.rejects(merchantQuote(read));
+});

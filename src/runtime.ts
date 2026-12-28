@@ -6,6 +6,7 @@ import {
 	type Terms,
 	type Violation,
 } from "./core/mandate.ts";
+import { refresh, confirmTerms } from "./refresh.ts";
 import type { Intent } from "./intent.ts";
 import { comparison } from "./core/ledger.ts";
 import { session, verifyReceipt } from "./core/settlement.ts";
@@ -45,7 +46,13 @@ export async function authorize(
 	controls: Controls = defaults,
 	peer?: Listing,
 	draft?: Intent,
+	address?: string,
 ) {
+	const chosen =
+		peer && (!draft?.single || peer.category === "restaurant")
+			? structuredClone(peer)
+			: undefined;
+	if (chosen && address) await refresh(chosen, address);
 	const s = await session();
 	const now = Math.floor(Date.now() / 1000);
 	const schedule = nightOut(now);
@@ -55,6 +62,17 @@ export async function authorize(
 		starts,
 		ends: starts + 10800,
 		...controls,
+		...(chosen
+			? {
+					selection: {
+						id: chosen.id,
+						price: chosen.price,
+						category: chosen.category,
+						cancellation: chosen.cancellation,
+						distanceMeters: chosen.distanceMeters,
+					},
+				}
+			: {}),
 		items: draft?.single
 			? ["dinner"]
 			: ["dinner", peer?.category === "parking" ? "parking" : "service"],
@@ -62,7 +80,15 @@ export async function authorize(
 	const mandate = await s.compile(plan);
 	if (!(await verifyMandate(s.holder, mandate)))
 		throw Error("Unverified mandate");
-	return { s, plan, mandate };
+	return {
+		s,
+		plan,
+		mandate,
+		recheck:
+			chosen && address
+				? (terms: Terms) => refresh(chosen, address, terms)
+				: undefined,
+	};
 }
 export type Authorization = Awaited<ReturnType<typeof authorize>>;
 export function candidates(
@@ -118,7 +144,7 @@ export async function run(
 export async function evaluate(
 	emit: Observer,
 	catalog: Catalog,
-	{ s, plan, mandate }: Authorization,
+	{ s, plan, mandate, recheck }: Authorization,
 	peer?: Listing,
 ) {
 	const now = Math.floor(Date.now() / 1000);
@@ -167,9 +193,16 @@ export async function evaluate(
 			await emit({ kind: "blocked", conflict: structuredClone(conflict) });
 			if (
 				!conflict.violations.every((v) =>
-					["SURGE", "CANCELLATION", "BUDGET", "DISTANCE", "ITEMS"].includes(
-						v.rule,
-					),
+					[
+						"SURGE",
+						"CANCELLATION",
+						"BUDGET",
+						"DISTANCE",
+						"ITEMS",
+						"MERCHANT",
+						"ITEM_PRICE",
+						"WALK",
+					].includes(v.rule),
 				)
 			)
 				throw Error("Authorization declined");
@@ -181,7 +214,9 @@ export async function evaluate(
 			conflict,
 			terms,
 			id: mandate.claims.jti,
-			async commit() {
+			async commit(change = "") {
+				await recheck?.(terms);
+				confirmTerms(node, terms, change);
 				const outcome = await s.submit(mandate, offer);
 				if (!outcome.ok) throw Error("Offer no longer valid");
 				for (const receipt of outcome.receipts)
@@ -223,7 +258,7 @@ export const registeredTool = {
 	},
 };
 type Context = { registerTool: (tool: typeof registeredTool) => unknown };
-const doc = document as Document & { modelContext?: Context };
+const doc = globalThis.document as Document & { modelContext?: Context };
 const nav = navigator as Navigator & { modelContext?: Context };
 const registry = new Map<string, typeof registeredTool>();
 const fallback = {
@@ -231,7 +266,7 @@ const fallback = {
 	tools: registry,
 };
 export let modelContext: Context =
-	doc.modelContext ?? nav.modelContext ?? fallback;
+	doc?.modelContext ?? nav.modelContext ?? fallback;
 try {
 	await modelContext.registerTool(registeredTool);
 } catch {
@@ -239,6 +274,7 @@ try {
 	modelContext = fallback;
 }
 if (
+	doc &&
 	doc.modelContext !== modelContext &&
 	Object.getOwnPropertyDescriptor(doc, "modelContext")?.configurable !==
 		false &&
@@ -269,14 +305,14 @@ function studioOpener(source: MessageEventSource | null, origin: string) {
 	}
 }
 let challenge = "";
-if (studioOpener(window.opener, location.origin)) {
+if (globalThis.window && studioOpener(window.opener, location.origin)) {
 	challenge = crypto.randomUUID();
 	window.opener.postMessage(
 		{ name: registeredTool.name, challenge },
 		pages.origin,
 	);
 }
-window.addEventListener("message", async (event) => {
+globalThis.window?.addEventListener("message", async (event) => {
 	const { data, origin, source } = event;
 	if (
 		responding ||

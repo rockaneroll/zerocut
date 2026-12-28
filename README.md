@@ -27,7 +27,9 @@ Open `http://127.0.0.1:4173` and select **Run demo**. This one-click simulation 
 
 Select **Try example** to fill an editable request without sending or signing it. Or, in **Ask DoWhat**, enter “Dinner and a print workshop tonight, under $60, free cancellation, within 500 m” and select **Send**. With no key, the browser runs a labeled local simulation. Review the merchant, total and terms. Choose **Confirm booking** to complete the simulation or cancel to leave the balance untouched.
 
-Try “Dinner only, no workshop, tomorrow at 6:30 pm under $55.25” or “Dinner and a workshop under $55, within 350 m”. Read the proposed limits before sending. Dinner alone excludes the second item. To include another item, name the matching workshop, service or parking option. Requests accept today or tomorrow, local clock times, strict USD caps to the cent and walking limits in whole meters or equivalent kilometers. Tomorrow defaults to 7 PM. Plans last three hours. Omitted price, walking and cancellation limits keep the current control values. Ambiguous or unsupported shopping terms prompt clarification. **Run demo** always uses the two-item example with the current limits.
+Try “Dinner only, no workshop, tomorrow at 6:30 pm under $55.25” or “Dinner and a workshop under $55, within 350 m”. Read the proposed limits before sending. Dinner alone excludes the second item. To include another item, name the matching workshop, service or parking option. Requests accept today or tomorrow, local clock times, strict USD caps to the cent and walking limits in whole meters or equivalent kilometers. Tomorrow defaults to 7 PM. Plans last three hours. Omitted price, walking and cancellation limits keep the current control values. Ambiguous or unsupported shopping terms prompt clarification. While a request is visible, **Review locally** checks that draft with no model call. **Clear request** restores the prior limits and the one-click demo.
+
+To test a change, select **Try example**, **Review locally**, then **Price rises $1** in the confirmation dialog. The new $53 total is still under $55. Confirm to see the rejection, then open **Intent Diff** to compare the quoted and changed amounts. The same check protects the $51.75 studio basket. A connected merchant is read again before signing and before settlement.
 
 For a model-driven concierge, open **Model (BYOK)** and save a trusted endpoint, model ID and key for this tab. **Send** shares your request, signed limits, published instructions and action results, including offer details, with the selected router. The model can read offers, ask the browser to evaluate them and propose a booking. Only you can confirm it. If the router fails before approval, a local comparison can still run without booking.
 
@@ -76,7 +78,7 @@ npm run peer -- ../oak-pine
 
 In **Merchant Builder**, paste `http://127.0.0.1:4174/shop_oak_pine` into **Approved merchant URL**. Choose **Connect merchant**, then run checkout with the default limits. The direct total is $51.75. The preview serves three validated JSON documents from memory. Restart it and reconnect to refresh a changed quote.
 
-For other kits, use `--type restaurant` or `--type parking`. The default is free cancellation. Pass `--cancellation none` for a non-refundable offer. Other names require their own [approved network binding](docs/peers.md). Both the form and CLI produce a manifest, network, WebMCP snippet, x402 prices, link map and CORS rules.
+For other kits, use `--type restaurant` or `--type parking`. The default is free cancellation. The simulated walk for services and parking defaults to 180 m. Use `--distance 300` to set another whole-meter value. Pass `--cancellation none` for a non-refundable offer. Other names require their own [approved network binding](docs/peers.md). Both the form and CLI produce a manifest, network, WebMCP snippet, x402 prices, link map and CORS rules.
 
 ## Browser protocol
 

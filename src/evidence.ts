@@ -24,7 +24,22 @@ export function conflictTable(issues: Violation[]) {
 		issues.map(({ rule, expected, observed }): Row => {
 			switch (rule) {
 				case "CANCELLATION":
-					return ["Cancellation", "Free", "Non-refundable"];
+					return [
+						"Cancellation",
+						expected === "free" ? "Free" : "Non-refundable",
+						observed === "none" ? "Non-refundable" : "Free",
+					];
+				case "WALK":
+					return ["Walk", expected + " m", observed + " m"];
+				case "MERCHANT":
+					return ["Merchant", String(expected), String(observed)];
+				case "ITEM_PRICE":
+				case "TOTAL":
+					return [
+						rule === "TOTAL" ? "Total" : "Item price",
+						money(Number(expected)),
+						money(Number(observed)),
+					];
 				case "SURGE":
 					return [
 						"Added fee",

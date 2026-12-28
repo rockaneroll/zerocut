@@ -83,7 +83,12 @@ export async function merchantQuote(
 		exact(site.llm_router, router),
 	);
 	const merchant = node.metadata.merchant;
-	if (!merchant || merchant.name !== site.brand) throw Error("Invalid quote");
+	if (
+		!merchant ||
+		merchant.name !== site.brand ||
+		(merchant.category !== "restaurant" && !merchant.distanceMeters)
+	)
+		throw Error("Invalid quote");
 	const pricing = await load("pricing.json");
 	if (
 		!exact(pricing, {
@@ -119,9 +124,15 @@ export const studio: Listing = {
 	price: 1375,
 	cancellation: "free",
 	fee: 0,
-	distanceMeters: 0,
+	distanceMeters: 180,
 };
-export class ChangedOffer extends Error {}
+export class ChangedOffer extends Error {
+	readonly observed: Listing;
+	constructor(observed: Listing) {
+		super("Changed offer");
+		this.observed = observed;
+	}
+}
 export async function loadPeer(target: string) {
 	const peer = await approvedMerchant();
 	if (target !== peer.merchant) throw Error("Unapproved peer");
@@ -130,6 +141,6 @@ export async function loadPeer(target: string) {
 		peer.name,
 	);
 	if (peer.name === studio.id && !exact(quote, studio))
-		throw new ChangedOffer();
+		throw new ChangedOffer(quote);
 	return quote;
 }

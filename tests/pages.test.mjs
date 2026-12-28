@@ -107,9 +107,9 @@ async function browser(t, width) {
 			r.request().resourceType() === "fetch" &&
 			p.url().split(/[?#]/)[0] === home
 		) {
-			visits.push(name);
+			visits.push(url.slice(prefix.length));
 			for (const key of ["authorization", "cookie", "referer", "x-api-key"])
-				assert.ok(!r.request().headers()[key]);
+				assert.ok(!(await r.request().allHeaders())[key]);
 		}
 		const body =
 			(prefix === shop && changed?.[name]) ||
@@ -126,14 +126,16 @@ async function browser(t, width) {
 		visits,
 		replace: (terms) => {
 			changed =
-				terms &&
-				kit({
-					name: "Oak & Pine",
-					category: "service",
-					price: "13.75",
-					cancellation: "free",
-					...terms,
-				});
+				terms === "missing"
+					? { "pricing.json": "null" }
+					: terms &&
+						kit({
+							name: "Oak & Pine",
+							category: "service",
+							price: "13.75",
+							cancellation: "free",
+							...terms,
+						});
 		},
 	};
 }
@@ -197,7 +199,7 @@ for (const width of [390, 768, 1280])
 			await p.waitForSelector("#receipt:enabled");
 			assert.deepEqual(
 				visits,
-				Array(3)
+				Array(5)
 					.fill([
 						"agent-manifest.json",
 						"shop_oak_pine.network.json",
@@ -507,5 +509,110 @@ test("local studio answers separate known details from unpublished terms and nev
 		await p.waitForSelector("#answer:enabled");
 		assert.match(await p.innerText("#terms"), a, q);
 	}
+	assert.deepEqual(errors, []);
+});
+
+const readSet = [
+	"agent-manifest.json",
+	"shop_oak_pine.network.json",
+	"pricing.json",
+];
+test("an imported quote is checked before signing and again after approval, with no read for a refusal", async (t) => {
+	const { p, errors, visits, replace } = await browser(t, 390);
+	await p.goto(home + "?merchant=shop_oak_pine");
+	await p.click("#connect");
+	await p.waitForSelector("#selected:visible");
+	assert.deepEqual(visits, readSet);
+	assert.ok(await p.isDisabled("#mandate"));
+	const text = "Dinner and Oak & Pine under $55, free cancellation";
+	await p.fill("#request", text);
+	await p.click("#send");
+	await p.waitForSelector("#approval[open]");
+	assert.match(await p.innerText("#proposal"), /51\.75.*180 m/);
+	assert.deepEqual(visits.splice(0), [...readSet, ...readSet]);
+	await p.click("#declineBooking");
+	await p.waitForSelector("#run:enabled");
+	assert.deepEqual(visits, []);
+	assert.ok(await p.isDisabled("#receipt"));
+	for (const before of [true, false])
+		for (const terms of [
+			{ price: "14.75" },
+			{ cancellation: "none" },
+			"missing",
+		]) {
+			replace();
+			await p.fill("#request", text);
+			if (before) replace(terms);
+			await p.click("#run");
+			if (!before) {
+				await p.waitForSelector("#approval[open]");
+				assert.deepEqual(visits.splice(0), readSet);
+				replace(terms);
+				await p.click("#confirmBooking");
+			}
+			await p.waitForSelector("#run:enabled");
+			assert.deepEqual(visits.splice(0), readSet);
+			assert.ok(await p.isDisabled("#receipt"));
+			if (before) assert.ok(await p.isDisabled("#mandate"));
+			assert.ok(!(await p.isVisible("#approval")));
+			assert.match(await p.innerText("#problem"), /\$0\.00/);
+			await p.click("#conflict");
+			assert.match(
+				await p.innerText("#detail"),
+				terms === "missing"
+					? /unavailable/i
+					: terms.price
+						? /14\.75/
+						: /non-refundable/i,
+			);
+			await p.keyboard.press("Escape");
+		}
+	replace();
+	await p.fill("#request", text + " within 179 m");
+	await p.click("#run");
+	await p.waitForSelector("#problem:visible");
+	assert.ok(await p.isDisabled("#receipt"));
+	await p.fill("#request", text + " within 180 m");
+	await p.click("#run");
+	await p.click("#confirmBooking");
+	await p.waitForSelector("#receipt:enabled");
+	await p.click("#mandate");
+	const plan = JSON.parse(await p.textContent("#payload")).claims
+		.constraints[0];
+	assert.equal(plan.selection.id, "shop_oak_pine");
+	assert.equal(plan.selection.price, 1375);
+	assert.equal(plan.selection.distanceMeters, 180);
+	await p.keyboard.press("Escape");
+	await p.click("#identity");
+	assert.match(await p.innerText("#detailSummary"), /sample.*signature.*key/i);
+	assert.deepEqual(errors, []);
+});
+test("every simulated change blocks settlement and requires separate approval to recover", async (t) => {
+	const { p, errors } = await browser(t, 1280);
+	await p.goto(home);
+	await p.click("#tryExample");
+	for (const [value, expected] of [
+		["price", /53\.00/],
+		["policy", /non-refundable/i],
+		["fee", /2\.00/],
+		["expiry", /expired/i],
+		["merchant", /merchant/i],
+	]) {
+		await p.click("#run");
+		await p.waitForSelector("#approval[open]");
+		assert.equal(await p.inputValue("#change"), "");
+		await p.selectOption("#change", value);
+		await p.click("#confirmBooking");
+		await p.waitForSelector("#run:enabled");
+		assert.ok(await p.isDisabled("#receipt"));
+		assert.match(await p.innerText("#problem"), /\$0\.00/);
+		await p.click("#stamp");
+		assert.match(await p.innerText("#plain"), expected);
+		await p.keyboard.press("Escape");
+	}
+	await p.click("#run");
+	await p.click("#confirmBooking");
+	await p.waitForSelector("#receipt:enabled");
+	assert.match(await p.innerText("#direct"), /52\.00/);
 	assert.deepEqual(errors, []);
 });
