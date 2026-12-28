@@ -117,3 +117,87 @@ for (const width of [390, 1280])
 			}
 		},
 	);
+
+test("illustrative fees are editable without changing signed receipts, booking or rejected offers", async (t) => {
+	const origin = await serve(t, { production: true });
+	const b = await chromium.launch();
+	t.after(() => b.close());
+	const p = await b.newPage({
+		viewport: { width: 390, height: 844 },
+		reducedMotion: "reduce",
+	});
+	p.setDefaultTimeout(4000);
+	await p.goto(origin);
+	await p.click("#run");
+	await p.waitForSelector("#receipt:enabled");
+	async function proof(id) {
+		await p.click("#" + id);
+		const s = await p.textContent("#payload");
+		await p.keyboard.press("Escape");
+		return s;
+	}
+	const ids = ["receipt", "mandate", "conflict", "frames"];
+	const evidence = [];
+	for (const id of ids) evidence.push(await proof(id));
+	const direct = await p.innerText("#direct");
+	await p.click("#assumptions summary");
+	for (const [rate, fee, total, commission] of [
+		["0", "0", "52.00", "0.00"],
+		["10", "500", "57.00", "5.20"],
+		["35", "1000", "62.00", "18.20"],
+	]) {
+		await p.selectOption("#rate", rate);
+		await p.selectOption("#buyerFee", fee);
+		assert.equal(await p.innerText("#direct"), direct);
+		const legacy = await p.innerText("#legacy");
+		assert.ok(
+			legacy.includes(total) &&
+				legacy.includes(commission) &&
+				legacy.includes(rate + "%"),
+			legacy,
+		);
+		assert.ok((await p.innerText(".benefit")).includes(commission));
+		assert.ok(
+			(await p.innerText(".benefit")).includes(
+				"$" + (Number(fee) / 100).toFixed(2),
+			),
+		);
+		assert.ok((await p.innerText("#breakdown")).includes("$20.00"));
+	}
+	await p.click("#defaultFees");
+	assert.equal(await p.inputValue("#rate"), "28");
+	assert.equal(await p.inputValue("#buyerFee"), "2000");
+	for (const [i, id] of ids.entries())
+		assert.equal(await proof(id), evidence[i]);
+	assert.ok(
+		await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+	);
+	for (const n of [-1, 33.5, 101, NaN])
+		assert.throws(() => comparison(100, 100, 0, n));
+	assert.equal(comparison(101, 4, 500, 10).legacy.commission, 11);
+});
+
+test("the receipt explains the merchant benefit and offers a local change rehearsal without auto-approval", async (t) => {
+	const origin = await serve(t, { production: true }),
+		b = await chromium.launch();
+	t.after(() => b.close());
+	const p = await b.newPage({ reducedMotion: "reduce" });
+	p.setDefaultTimeout(4500);
+	await p.goto(origin);
+	assert.match(await p.innerText(".intro"), /0%/);
+	assert.match(await p.innerText(".intro"), /agent/i);
+	await p.click("#run");
+	await p.waitForSelector("#receipt:enabled");
+	await p.click("#testChange");
+	await p.waitForSelector("#approval[open]");
+	assert.equal(await p.inputValue("#change"), "price");
+	assert.match(await p.innerText("#proposal"), /52\.00/);
+	assert.ok(await p.isDisabled("#receipt"));
+	await p.click("#declineBooking");
+	await p.waitForSelector("#run:enabled");
+	assert.ok(await p.isDisabled("#receipt"));
+	assert.ok(!(await p.isVisible(".benefit")));
+	await p.click("#run");
+	await p.waitForSelector("#receipt:enabled");
+	assert.match(await p.innerText("#direct"), /52\.00/);
+});

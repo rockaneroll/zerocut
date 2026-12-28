@@ -53,7 +53,9 @@ Both columns price the **same accepted basket**. The illustrative aggregator ass
 
 The buyer saves $20.00 on fees. The merchants retain $14.56 more from the sale. Open **BLOCKED** for the cited violations and **Verified receipt** for both signatures.
 
-Change any control to sign a new mandate. Select **Run again** to apply it.
+Choose **Adjust comparison fees** to vary the buyer fee and commission after checkout. The signed mandate, rejected offer and receipt stay unchanged. **Reset fees** restores the example. **Test a $1 price rise** opens a fresh local confirmation with a simulated change selected.
+
+Change a spending or walking limit, or the cancellation policy, to review another plan. A connected merchant is checked again before signing.
 
 - Set **Spend under** to $45. Neither offer qualifies. The run stops at $0.00.
 - Restore $60 and set **Max walk** to 250 m. Harbor Press is too far.

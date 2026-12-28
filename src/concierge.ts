@@ -10,7 +10,7 @@ import { money } from "./receipts.ts";
 import { parse, modelProblem, type Client } from "./model.ts";
 
 type Proposal = Awaited<ReturnType<typeof evaluate>>;
-function approve({ bill, terms, id }: Proposal) {
+function approve({ bill, terms, id }: Proposal, testPrice: boolean) {
 	const dialog = document.getElementById("approval") as HTMLDialogElement;
 	const info = document.getElementById("proposal") as HTMLElement;
 	info.textContent = [
@@ -28,7 +28,7 @@ function approve({ bill, terms, id }: Proposal) {
 			" · No real charges.",
 	].join("\n");
 	const change = document.getElementById("change") as HTMLSelectElement;
-	change.value = "";
+	change.value = testPrice ? "price" : "";
 	dialog.returnValue = "";
 	return new Promise<string | undefined>((resolve) => {
 		dialog.onclose = () =>
@@ -55,6 +55,7 @@ export async function concierge(
 	auth: Authorization,
 	peer: Listing | undefined,
 	emit: Observer,
+	testPrice = false,
 ) {
 	const catalog = await discover(local);
 	const { graph } = catalog;
@@ -65,7 +66,7 @@ export async function concierge(
 	let decision: "cancelled" | "verified" | undefined;
 	async function propose() {
 		const selected = await review();
-		const change = await approve(selected);
+		const change = await approve(selected, testPrice);
 		if (change === undefined) {
 			decision = "cancelled";
 			return { ok: false, cancelled: true };

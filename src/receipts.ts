@@ -56,7 +56,9 @@ export function renderBill(
 		line(total, estimate ? "Estimate" : "You pay", side?.total);
 		const net = document.createElement("dl");
 		net.className =
-			!estimate && side?.rate === 0 ? "net commission-free" : "net";
+			type === "direct" && !estimate && side?.rate === 0
+				? "net commission-free"
+				: "net";
 		line(
 			net,
 			side ? side.rate + "% commission" : "Commission",

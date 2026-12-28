@@ -1,4 +1,5 @@
 import { conflictTable, receiptTable } from "./evidence.ts";
+import { comparison, commissionPercent, platformFee } from "./core/ledger.ts";
 import { merchantBuilder } from "./merchant.ts";
 import { money, renderBill } from "./receipts.ts";
 import {
@@ -143,7 +144,8 @@ function reset(draft?: Intent) {
 			"";
 	el("demo").dataset.step = "ready";
 	el("problem").hidden = true;
-	benefit.hidden = progress.hidden = true;
+	el("experiments").hidden = benefit.hidden = progress.hidden = true;
+	(el("assumptions") as HTMLDetailsElement).open = false;
 	el("live").className = "";
 	el("live").textContent = "Standby";
 	el("phase").textContent = "Preview · USD";
@@ -346,7 +348,11 @@ el("ask").onsubmit = (e) => {
 	e.preventDefault();
 	submit(!!client());
 };
-function submit(useModel: boolean) {
+el("testChange").onclick = () => {
+	if (requestInput.value || initial) submit(false, true);
+	else void checkout(undefined, undefined, false, true);
+};
+function submit(useModel: boolean, testPrice = false) {
 	if (send.disabled) return;
 	const draft = parse(useModel);
 	if (typeof draft === "string") {
@@ -364,9 +370,14 @@ function submit(useModel: boolean) {
 	showLimits(draft);
 	submitted = values();
 	signed = undefined;
-	void checkout(requestInput.value.trim(), draft, useModel);
+	void checkout(requestInput.value.trim(), draft, useModel, testPrice);
 }
-async function checkout(text?: string, draft?: Intent, useModel = false) {
+async function checkout(
+	text?: string,
+	draft?: Intent,
+	useModel = false,
+	testPrice = false,
+) {
 	if (trigger.disabled) return;
 	busy(true);
 	const prepared =
@@ -495,12 +506,53 @@ async function checkout(text?: string, draft?: Intent, useModel = false) {
 					query.claims.cents + booking.claims.cents !== outcome.total
 				)
 					throw Error("Inconsistent settlement");
-				renderBill(
-					studioSelected() ? undefined : peer?.category,
-					bill,
-					false,
-					draft?.single,
-				);
+				el("experiments").hidden = false;
+				const rate = el("rate") as HTMLSelectElement;
+				const fee = el("buyerFee") as HTMLSelectElement;
+				function updateComparison() {
+					const priced = {
+						...bill,
+						...comparison(
+							bill.dinner,
+							bill.second,
+							Number(fee.value),
+							Number(rate.value),
+						),
+					};
+					renderBill(
+						studioSelected() ? undefined : peer?.category,
+						priced,
+						false,
+						draft?.single,
+					);
+					const saved = money(priced.legacy.total - priced.direct.total);
+					const kept = money(priced.direct.net - priced.legacy.net);
+					const totals = benefit.querySelectorAll("b");
+					required(totals[0]).textContent = saved;
+					required(totals[1]).textContent = kept;
+					setSummary(
+						"The same basket costs " +
+							money(priced.legacy.total) +
+							" with a " +
+							money(priced.legacy.fee) +
+							" platform fee and " +
+							money(priced.direct.total) +
+							" direct. The customer saves " +
+							saved +
+							". Merchants keep " +
+							kept +
+							" more by avoiding " +
+							priced.legacy.rate +
+							"% commission.",
+					);
+				}
+				rate.onchange = fee.onchange = updateComparison;
+				el("defaultFees").onclick = () => {
+					rate.value = String(commissionPercent);
+					fee.value = String(platformFee);
+					updateComparison();
+				};
+				el("defaultFees").click();
 				benefit.hidden = false;
 				progress.hidden = true;
 				const credit = money(query.claims.cents);
@@ -512,11 +564,6 @@ async function checkout(text?: string, draft?: Intent, useModel = false) {
 					" · " +
 					bill.distance +
 					" m";
-				const saved = money(bill.legacy.total - outcome.total);
-				const kept = money(bill.direct.net - bill.legacy.net);
-				const totals = benefit.querySelectorAll("b");
-				required(totals[0]).textContent = saved;
-				required(totals[1]).textContent = kept;
 				report(
 					"frames",
 					"Settled",
@@ -542,21 +589,6 @@ async function checkout(text?: string, draft?: Intent, useModel = false) {
 				el("phase").textContent = "Settled · USD";
 				el("live").textContent = "Complete";
 				status.textContent = "Receipt verified";
-				setSummary(
-					"The same basket costs " +
-						money(bill.legacy.total) +
-						" with a " +
-						money(bill.legacy.fee) +
-						" platform fee and " +
-						money(outcome.total) +
-						" direct. The customer saves " +
-						saved +
-						". Merchants keep " +
-						kept +
-						" more by avoiding " +
-						bill.legacy.rate +
-						"% commission.",
-				);
 				if (
 					!document.querySelector("dialog[open]") &&
 					el("record").getBoundingClientRect().bottom > innerHeight
@@ -576,14 +608,15 @@ async function checkout(text?: string, draft?: Intent, useModel = false) {
 	try {
 		const auth =
 			prepared ?? (await authorize(values(), peer, draft, peerAddress));
-		if (!text) await run(event, peer, auth);
+		if (!text && !testPrice) await run(event, peer, auth);
 		else {
 			reply.textContent = await concierge(
-				text,
+				text ?? "Review the current basket",
 				useModel ? client() : undefined,
 				auth,
 				peer,
 				event,
+				testPrice,
 			);
 			if (el("seal").hidden) {
 				progress.hidden = true;
