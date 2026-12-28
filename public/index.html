@@ -41,7 +41,7 @@ Your agent checks every quote, blocks hidden fees, and books directly with local
 <label>Spend under<select id="cap" disabled><option value="4500">$45</option><option value="6000" selected>$60</option><option value="8000">$80</option></select></label>
 <label>Free cancellation<select id="cancel" disabled><option value="free">Required</option><option value="optional">Optional</option></select></label>
 <label>Max walk<select id="distance" disabled><option value="250">250 m</option><option value="500" selected>500 m</option><option value="1000">1,000 m</option></select></label>
-<button class="primary" id="run" disabled><span>Run demo</span><span aria-hidden="true">→</span></button>
+<button class="primary" id="run" disabled aria-busy="true"><span>Loading…</span><span aria-hidden="true">→</span></button>
 </div>
 <div id="problem" role="alert" hidden></div>
 <section id="comparison">
