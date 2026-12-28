@@ -3,14 +3,15 @@ import {
 	diff,
 	verifyMandate,
 	type Mandate,
+	type Plan,
 	type Terms,
 	type Violation,
 } from "./core/mandate.ts";
-import { refresh, confirmTerms } from "./refresh.ts";
+import { refresh, confirmTerms, QuoteConflict } from "./refresh.ts";
 import type { Intent } from "./intent.ts";
 import { comparison } from "./core/ledger.ts";
 import { session, verifyReceipt } from "./core/settlement.ts";
-import { local, canContact, studio } from "./peer.ts";
+import { local, canContact, studio, approvedMerchant } from "./peer.ts";
 import {
 	exact,
 	validateManifest,
@@ -48,6 +49,7 @@ export async function authorize(
 	peer?: Listing,
 	draft?: Intent,
 	address?: string,
+	snapshot?: Catalog,
 ) {
 	const chosen =
 		peer && (!draft?.single || peer.category === "restaurant")
@@ -85,10 +87,36 @@ export async function authorize(
 		s,
 		plan,
 		mandate,
-		recheck:
-			chosen && address
-				? (terms: Terms) => refresh(chosen, address, terms)
-				: undefined,
+		snapshot,
+		async recheck(terms: Terms) {
+			if (snapshot) {
+				const current = await discover(local).catch(() => undefined);
+				if (!exact(snapshot, current))
+					throw new QuoteConflict([
+						{
+							rule: "CATALOG",
+							expected: "Reviewed local offers",
+							observed: current ? "Changed local offers" : "Unavailable",
+						},
+					]);
+			}
+			if (chosen && address) await refresh(chosen, address, terms);
+			else if (snapshot) {
+				try {
+					const approved = await approvedMerchant();
+					if (approved.name !== studio.id) throw Error();
+					await refresh(studio, approved.merchant);
+				} catch {
+					throw new QuoteConflict([
+						{
+							rule: "CATALOG",
+							expected: "Reviewed studio offer",
+							observed: "Changed or unavailable",
+						},
+					]);
+				}
+			}
+		},
 	};
 }
 export type Authorization = Awaited<ReturnType<typeof authorize>>;
@@ -149,6 +177,76 @@ export async function run(
 	);
 	return plan.commit();
 }
+function quoteTerms(
+	plan: Plan,
+	dinner: Listing,
+	node: Listing,
+	now: number,
+): Terms {
+	const single = plan.items.length === 1;
+	const fee = dinner.fee + (single ? 0 : node.fee);
+	const { items, starts, ends, currency } = plan;
+	return {
+		items: single ? ["dinner"] : [items[0] ?? "dinner", node.category],
+		starts,
+		ends,
+		currency,
+		restaurant: dinner.id,
+		node: node.id,
+		dinner: dinner.price,
+		...(single
+			? {}
+			: node.category === "parking"
+				? { parking: node.price }
+				: { service: node.price }),
+		fee,
+		total: dinner.price + (single ? 0 : node.price) + fee,
+		cancellation: dinner.cancellation === "free" ? node.cancellation : "none",
+		distanceMeters: Math.max(dinner.distanceMeters, node.distanceMeters),
+		validFrom: now,
+		validUntil: now + 60,
+	};
+}
+export async function compareWorkshops(draft: Intent) {
+	const address = await approvedMerchant();
+	if (address.name !== studio.id) throw new Declined();
+	const [catalog, published] = await Promise.all([
+		discover(local),
+		refresh(studio, address.merchant),
+	]);
+	const now = Math.floor(Date.now() / 1000);
+	const plan = {
+		...nightOut(now),
+		starts: draft.starts,
+		ends: draft.starts + 10800,
+		items: ["dinner", "service"],
+		cap: draft.cap,
+		cancellation: draft.cancellation,
+		maxDistanceMeters: draft.maxDistanceMeters,
+	};
+	const rows = [
+		catalog.first,
+		catalog.standard,
+		...(draft.cancellation === "optional" ? [catalog.prepaid] : []),
+		published,
+	].map((node) => {
+		const terms = quoteTerms(plan, catalog.dinner, node, now);
+		return { node, terms, issues: diff(plan, terms, now) };
+	});
+	const best = rows
+		.filter((row) => !row.issues.length)
+		.sort(
+			(a, b) =>
+				a.terms.total - b.terms.total ||
+				a.terms.distanceMeters - b.terms.distanceMeters,
+		)[0];
+	return {
+		catalog,
+		rows,
+		best: best?.node,
+		address: best?.node === published ? address.merchant : undefined,
+	};
+}
 export async function evaluate(
 	emit: Observer,
 	catalog: Catalog,
@@ -168,28 +266,7 @@ export async function evaluate(
 			: [alternative]) {
 		if (conflict.violations.length)
 			await emit({ kind: "reroute", node: structuredClone(node) });
-		const fee = dinner.fee + (single ? 0 : node.fee);
-		const { items, starts, ends, currency } = plan;
-		const terms: Terms = {
-			items: single ? ["dinner"] : [items[0] ?? "dinner", node.category],
-			starts,
-			ends,
-			currency,
-			restaurant: dinner.id,
-			node: node.id,
-			dinner: dinner.price,
-			...(single
-				? {}
-				: node.category === "parking"
-					? { parking: node.price }
-					: { service: node.price }),
-			fee,
-			total: dinner.price + (single ? 0 : node.price) + fee,
-			cancellation: dinner.cancellation === "free" ? node.cancellation : "none",
-			distanceMeters: Math.max(dinner.distanceMeters, node.distanceMeters),
-			validFrom: now,
-			validUntil: now + 60,
-		};
+		const terms = quoteTerms(plan, dinner, node, now);
 		const offer = await s.offer(mandate, terms);
 		await emit(
 			structuredClone({

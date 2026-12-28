@@ -1310,3 +1310,23 @@ pre {
  border-left: 3px solid var(--ink);
  padding-left: var(--two);
 }
+
+#compare {
+ margin-left: var(--one);
+ min-height: 0;
+}
+#expand {
+ margin-bottom:var(--one);
+}
+#offers, #offerReview {
+ padding:var(--two) 0;
+ font-size:var(--compact);
+}
+#offers p, #offerReview p {
+ padding:var(--one) 0;
+ border-bottom:1px dashed var(--hair);
+}
+#offers .match, #offerReview .match {
+ color:var(--forest);
+ font-weight:700;
+}

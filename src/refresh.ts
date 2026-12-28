@@ -31,6 +31,7 @@ export async function refresh(
 		observed = error.observed;
 	}
 	compareOffer(expected, observed, terms);
+	return observed;
 }
 function compareOffer(expected: Listing, observed: Listing, terms?: Terms) {
 	const issues: Violation[] = [];

@@ -1,8 +1,10 @@
+import { showOffers } from "./offers.ts";
 import { conflictTable, receiptTable } from "./evidence.ts";
 import { comparison, commissionPercent, platformFee } from "./core/ledger.ts";
 import { merchantBuilder } from "./merchant.ts";
 import { money, renderBill } from "./receipts.ts";
 import {
+	compareWorkshops,
 	run,
 	type Telemetry,
 	authorize,
@@ -42,6 +44,11 @@ const send = el("send") as HTMLButtonElement;
 const example = el("tryExample") as HTMLButtonElement;
 const requestInput = el("request") as HTMLInputElement;
 const reply = el("reply");
+const compare = el("compare") as HTMLButtonElement;
+const expand = el("expand") as HTMLButtonElement;
+const offers = el("offers");
+const review = el("offerReview") as HTMLDetailsElement;
+let compared = false;
 const clearDraft = el("resetDraft") as HTMLButtonElement;
 
 const reasons: Record<string, string> = {
@@ -159,6 +166,12 @@ function basket(single: boolean) {
 function reset(draft?: Intent) {
 	const single = draft?.single ?? false;
 	const pending = !!requestInput.value && !draft;
+	compare.hidden =
+		!document.getElementById("studioLink") || !!peer || single || pending;
+	compared = false;
+	expand.hidden = offers.hidden = review.hidden = true;
+	review.open = false;
+	offers.replaceChildren();
 	const cap = money(values().cap).replace(/\.00$/, "");
 	el("activity").textContent = pending
 		? "Clarify your request to see the plan."
@@ -228,7 +241,8 @@ async function update(sign: boolean) {
 	const version = ++revision;
 	reset();
 	signed = undefined;
-	example.disabled =
+	compare.disabled =
+		example.disabled =
 		requestInput.disabled =
 		send.disabled =
 		trigger.disabled =
@@ -258,7 +272,8 @@ async function update(sign: boolean) {
 	} finally {
 		if (version === revision) {
 			showAction("Run demo");
-			example.disabled =
+			compare.disabled =
+				example.disabled =
 				requestInput.disabled =
 				send.disabled =
 				trigger.disabled =
@@ -299,6 +314,8 @@ try {
 function busy(value: boolean) {
 	for (const input of [
 		trigger,
+		compare,
+		expand,
 		clearDraft,
 		example,
 		send,
@@ -440,8 +457,14 @@ if (visit)
 				"Finish or clear the current request and remove any other merchant before visiting the studio. This tab must allow temporary draft storage.";
 		}
 	};
+compare.onclick = expand.onclick = () => {
+	if (trigger.disabled || compare.hidden) return;
+	if (requestInput.value) submit(false, false, true);
+	else void checkout(undefined, undefined, false, false, true);
+};
 trigger.onclick = () => {
-	if (requestInput.value || initial) submit(false);
+	if (compared) compare.click();
+	else if (requestInput.value || initial) submit(false);
 	else void checkout();
 };
 el("ask").onsubmit = (e) => {
@@ -449,10 +472,13 @@ el("ask").onsubmit = (e) => {
 	submit(!!client());
 };
 el("testChange").onclick = () => {
-	if (requestInput.value || initial) submit(false, true);
+	if (compared) {
+		if (requestInput.value) submit(false, true, true);
+		else void checkout(undefined, undefined, false, true, true);
+	} else if (requestInput.value || initial) submit(false, true);
 	else void checkout(undefined, undefined, false, true);
 };
-function submit(useModel: boolean, testPrice = false) {
+function submit(useModel: boolean, testPrice = false, search = false) {
 	if (send.disabled) return;
 	// Keep the proposed start while it is still actionable. Reinterpret relative days at midnight.
 	const now = Math.floor(Date.now() / 1000);
@@ -478,13 +504,14 @@ function submit(useModel: boolean, testPrice = false) {
 	showLimits(draft);
 	submitted = values();
 	signed = undefined;
-	void checkout(requestInput.value.trim(), draft, useModel, testPrice);
+	void checkout(requestInput.value.trim(), draft, useModel, testPrice, search);
 }
 async function checkout(
 	text?: string,
 	draft?: Intent,
 	useModel = false,
 	testPrice = false,
+	search = false,
 ) {
 	if (trigger.disabled) return;
 	const next = draft ?? {
@@ -722,19 +749,50 @@ async function checkout(
 			await new Promise((r) => setTimeout(r, e.kind === "blocked" ? 900 : 330));
 	};
 	try {
+		let snapshot: Authorization["snapshot"];
+		let selection = peer;
+		let address = peerAddress;
+		if (search) {
+			if (peer || next.single || compare.hidden) throw new Declined();
+			progress.textContent = "Checking approved workshop offers…";
+			const result = await compareWorkshops(next);
+			showOffers(offers, result);
+			if (!result.best) throw new Declined();
+			snapshot = result.catalog;
+			selection = result.best;
+			address = result.address;
+			review.hidden = false;
+			review.open = true;
+			required(review.querySelector("div")).replaceChildren(
+				...Array.from(offers.children)
+					.slice(1)
+					.map((row) => row.cloneNode(true)),
+			);
+		}
 		const auth =
-			prepared ?? (await authorize(values(), peer, draft, peerAddress));
-		if (!text && !testPrice) await run(event, peer, auth);
+			(!search && prepared) ||
+			(await authorize(
+				values(),
+				selection,
+				search ? next : draft,
+				address,
+				snapshot,
+			));
+		if (!text && !testPrice && !search) await run(event, peer, auth);
 		else {
 			reply.textContent = await concierge(
 				text ?? "Review the current basket",
 				useModel ? client() : undefined,
 				auth,
-				peer,
+				selection,
 				event,
 				testPrice,
 			);
 			if (el("seal").hidden) {
+				if (search) {
+					expand.textContent = "Recheck approved offers";
+					expand.hidden = false;
+				}
 				progress.hidden = true;
 				el("live").textContent = "No booking";
 				el("phase").textContent = "Unconfirmed";
@@ -754,13 +812,28 @@ async function checkout(
 		status.textContent = "No booking confirmed";
 		el("phase").textContent = "Unconfirmed";
 		el("live").textContent = "Stopped";
+		if (!compare.hidden && (declined || search)) {
+			expand.hidden = false;
+			expand.textContent = search
+				? "Recheck approved offers"
+				: "Compare with Oak & Pine";
+			if (search && !declined)
+				el("problem").textContent =
+					"Could not verify the published quote. $0.00 charged.";
+			if (search && error instanceof QuoteConflict) {
+				offers.hidden = review.hidden = true;
+			}
+		}
 		if (error instanceof QuoteConflict) {
 			const summary =
 				"Quote changed or unavailable. $0.00 charged. Review the offer again.";
 			el("problem").textContent = summary;
 			el("stamp").hidden = el("record").hidden = false;
 			el("stampReason").textContent = "QUOTE";
-			el("rejected").textContent = peer?.name ?? merchant;
+			el("rejected").textContent =
+				error.issues[0]?.rule === "CATALOG"
+					? "Compared offers"
+					: (peer?.name ?? (merchant || studio.name));
 			el("route").textContent = "Stopped before payment";
 			el("breakdown").textContent = error.issues
 				.map((v) => v.rule.replaceAll("_", " ").toLowerCase())
@@ -774,7 +847,10 @@ async function checkout(
 			);
 		}
 	} finally {
-		showAction(text ? "Review locally" : "Run again");
+		compared = search;
+		showAction(
+			search ? "Compare again" : text ? "Review locally" : "Run again",
+		);
 		busy(false);
 	}
 }
