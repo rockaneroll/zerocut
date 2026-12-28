@@ -109,6 +109,10 @@ const values = () => ({
 });
 let initial: ReturnType<typeof values> | undefined;
 const buttonLabel = required(trigger.querySelector("span"));
+function showAction(label: string, pending = false) {
+	buttonLabel.textContent = label;
+	trigger.ariaBusy = String(pending);
+}
 let signed: Authorization | undefined;
 let revision = 0;
 let ready = false;
@@ -205,7 +209,6 @@ function mandateReport(m: Authorization["mandate"]) {
 }
 async function update(sign: boolean) {
 	initial = undefined;
-	buttonLabel.textContent = "Run demo";
 	const version = ++revision;
 	reset();
 	signed = undefined;
@@ -218,6 +221,7 @@ async function update(sign: boolean) {
 		el("problem").hidden = false;
 		return;
 	}
+	showAction(sign ? "Signing…" : "Loading…", true);
 	const options = values();
 	status.textContent = sign ? "Signing mandate…" : "No active mandate";
 	try {
@@ -236,12 +240,14 @@ async function update(sign: boolean) {
 	} catch {
 		if (version === revision) status.textContent = "No active mandate";
 	} finally {
-		if (version === revision)
+		if (version === revision) {
+			showAction("Run demo");
 			example.disabled =
 				requestInput.disabled =
 				send.disabled =
 				trigger.disabled =
 					false;
+		}
 	}
 }
 merchantBuilder((next, address) => {
@@ -267,6 +273,7 @@ try {
 	await update(false);
 	for (const control of controls) control.disabled = false;
 } catch {
+	showAction("Unavailable");
 	status.textContent = "No active mandate";
 	el("problem").hidden = false;
 	el("problem").textContent = "Site data unavailable. Reload to try again.";
@@ -336,7 +343,7 @@ requestInput.oninput = () => {
 	const typed = !!requestInput.value;
 	clearDraft.hidden = !typed;
 
-	buttonLabel.textContent = typed ? "Review locally" : "Run demo";
+	showAction(typed ? "Review locally" : "Run demo");
 	for (const control of controls) control.disabled = typed;
 	showLimits(typeof preview === "string" ? initial : preview);
 	reset(typeof preview === "string" ? undefined : preview);
@@ -419,7 +426,7 @@ async function checkout(
 	if (draft) el("intent").textContent = describe(draft);
 	el("phase").textContent = "Comparing · USD";
 	el("live").textContent = "Running";
-	buttonLabel.textContent = "Running…";
+	showAction("Running…", true);
 	const demo = el("demo");
 	progress.hidden = false;
 	progress.textContent = "Checking the signed spending limit…";
@@ -688,7 +695,7 @@ async function checkout(
 			);
 		}
 	} finally {
-		buttonLabel.textContent = text ? "Review locally" : "Run again";
+		showAction(text ? "Review locally" : "Run again");
 		busy(false);
 	}
 }
