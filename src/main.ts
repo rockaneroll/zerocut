@@ -14,6 +14,8 @@ import { interpret, type Intent } from "./intent.ts";
 import { concierge } from "./concierge.ts";
 import { configure } from "./model.ts";
 
+import { remember, readDraft } from "./return.ts";
+import { nightOut } from "./core/mandate.ts";
 import { studio } from "./peer.ts";
 import { exact, type Listing } from "./discovery.ts";
 import { QuoteConflict } from "./refresh.ts";
@@ -113,6 +115,19 @@ function showAction(label: string, pending = false) {
 	buttonLabel.textContent = label;
 	trigger.ariaBusy = String(pending);
 }
+const incoming =
+	new URLSearchParams(location.search).get("merchant") === studio.id;
+const restored = incoming ? readDraft() : undefined;
+const returnNotice = el("returnLimits");
+if (incoming) {
+	returnNotice.hidden = false;
+	returnNotice.textContent = restored
+		? "Review your saved limits · " + describe(restored.draft)
+		: (restored === null
+				? "Could not restore your limits. "
+				: "No saved limits. ") +
+			"Connecting starts a new plan under $60, within 500 m, with free cancellation.";
+}
 let signed: Authorization | undefined;
 let revision = 0;
 let ready = false;
@@ -209,6 +224,7 @@ function mandateReport(m: Authorization["mandate"]) {
 }
 async function update(sign: boolean) {
 	initial = undefined;
+	if (incoming) sign = false;
 	const version = ++revision;
 	reset();
 	signed = undefined;
@@ -250,7 +266,9 @@ async function update(sign: boolean) {
 		}
 	}
 }
+if (incoming) el("demoTab").addEventListener("click", () => remember());
 merchantBuilder((next, address) => {
+	if (incoming) remember();
 	peerAddress = address;
 	peer = next;
 	el("selected").hidden = !peer;
@@ -259,7 +277,7 @@ merchantBuilder((next, address) => {
 		: "";
 	if (requestInput.value) requestInput.dispatchEvent(new Event("input"));
 	else void update(!peerAddress);
-});
+}, incoming && !restored);
 for (const control of controls)
 	control.onchange = () => void update(!peerAddress);
 reset();
@@ -369,6 +387,59 @@ function showLimits(draft: ReturnType<typeof values>) {
 	setLimit("distance", draft.maxDistanceMeters, draft.maxDistanceMeters + " m");
 	(el("cancel") as HTMLSelectElement).value = draft.cancellation;
 }
+if (ready && restored) {
+	showLimits(restored.draft);
+	requestInput.value = restored.text;
+	requestInput.dispatchEvent(new Event("input"));
+}
+function acceptChanges(next: Intent) {
+	const prior = restored?.draft;
+	if (
+		restored === null ||
+		(prior &&
+			(next.cap > prior.cap ||
+				next.maxDistanceMeters > prior.maxDistanceMeters ||
+				(prior.cancellation === "free" && next.cancellation !== "free") ||
+				prior.single !== next.single ||
+				prior.starts !== next.starts))
+	) {
+		if (!confirm("Review changed limits. " + describe(next) + ". Continue?"))
+			return false;
+	}
+	return true;
+}
+const visit = document.getElementById("studioLink");
+if (visit)
+	visit.onclick = (event) => {
+		const limits = values();
+		const at = Math.floor(Date.now() / 1000);
+		const starts = signed?.plan.starts ?? nightOut(at).starts;
+		const plan = requestInput.value
+			? typeof preview === "string"
+				? undefined
+				: preview
+			: restored ||
+					limits.cap !== 6000 ||
+					limits.maxDistanceMeters !== 500 ||
+					limits.cancellation !== "free"
+				? { ...limits, starts, single: false }
+				: undefined;
+		if (plan && !acceptChanges(plan)) {
+			event.preventDefault();
+			return;
+		}
+		if (
+			!ready ||
+			trigger.disabled ||
+			(requestInput.value && !plan) ||
+			(peer && !studioSelected()) ||
+			!remember(plan)
+		) {
+			event.preventDefault();
+			reply.textContent =
+				"Finish or clear the current request and remove any other merchant before visiting the studio. This tab must allow temporary draft storage.";
+		}
+	};
 trigger.onclick = () => {
 	if (requestInput.value || initial) submit(false);
 	else void checkout();
@@ -416,6 +487,12 @@ async function checkout(
 	testPrice = false,
 ) {
 	if (trigger.disabled) return;
+	const next = draft ?? {
+		...values(),
+		starts: nightOut(Math.floor(Date.now() / 1000)).starts,
+		single: false,
+	};
+	if (!acceptChanges(next)) return;
 	busy(true);
 	const prepared =
 		signed && signed.mandate.claims.exp > Date.now() / 1000 + 10
@@ -494,9 +571,11 @@ async function checkout(
 					el("breakdown").textContent =
 						"Dinner " +
 						money(quote.dinner) +
-						(quote.service === undefined
-							? ""
-							: " + workshop " + money(quote.service)) +
+						(quote.parking !== undefined
+							? " + parking " + money(quote.parking)
+							: quote.service === undefined
+								? ""
+								: " + " + category() + " " + money(quote.service)) +
 						" + fee " +
 						money(quote.fee);
 				}

@@ -10,6 +10,7 @@ import {
 import type { Listing } from "./discovery.ts";
 export function merchantBuilder(
 	select: (peer?: Listing, address?: string) => void,
+	newPlan = false,
 ) {
 	const get = (id: string) => document.getElementById(id) as HTMLInputElement;
 	const builder = get("builder"),
@@ -22,7 +23,13 @@ export function merchantBuilder(
 			? "Dinner pairing / Review"
 			: "zerocut-init";
 		builderTab.hidden = incoming;
-		demoTab.textContent = incoming ? "Back to checkout" : "Live Checkout";
+		demoTab.textContent = incoming
+			? newPlan
+				? "Start new $60 plan"
+				: "Back to checkout"
+			: "Live Checkout";
+		get("connect").textContent =
+			incoming && newPlan ? "Connect · Start new $60 plan" : "Connect merchant";
 		get("importTerms").hidden = true;
 		get("builderTitle").textContent = incoming
 			? "Review this merchant"
@@ -99,6 +106,9 @@ export function merchantBuilder(
 			}
 			approved.onclick = fillAddress;
 			approved.disabled = false;
+			connect.disabled = false;
+			if (requested && requested === studio.id && address.name !== requested)
+				throw Error("Unexpected merchant");
 			if (requested && address.name === requested) {
 				show(true, true);
 				get("sourceAddress").textContent =
@@ -118,13 +128,25 @@ export function merchantBuilder(
 				window.scrollTo(0, 0);
 			}
 		} catch {
+			if (requested === studio.id) {
+				show(true, true);
+				connect.disabled = true;
+			}
 			error.textContent = "No approved merchant is available for this site.";
 			error.hidden = false;
 		}
 	}
 	const nameHint = new URLSearchParams(location.search).get("merchant");
-	if (nameHint && /^shop_[a-z0-9_]+$/.test(nameHint))
-		void prepareAddress(nameHint);
+	if (nameHint && /^shop_[a-z0-9_]+$/.test(nameHint)) {
+		if (nameHint === studio.id) {
+			demo.hidden = true;
+			builderTab.hidden = true;
+			demoTab.disabled = true;
+		}
+		void prepareAddress(nameHint).finally(() => {
+			demoTab.disabled = false;
+		});
+	}
 	connect.onclick = () => {
 		const address = get("peerURL").value.trim();
 		return attach(() => loadPeer(address), address);

@@ -1303,3 +1303,10 @@ pre {
 	font-size: var(--caption);
 	max-width: 100%;
 }
+#builder:not(.incoming) #returnLimits {
+ display: none;
+}
+#returnLimits {
+ border-left: 3px solid var(--ink);
+ padding-left: var(--two);
+}

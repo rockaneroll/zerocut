@@ -10,8 +10,9 @@ import { refresh, confirmTerms } from "./refresh.ts";
 import type { Intent } from "./intent.ts";
 import { comparison } from "./core/ledger.ts";
 import { session, verifyReceipt } from "./core/settlement.ts";
-import { local, canContact } from "./peer.ts";
+import { local, canContact, studio } from "./peer.ts";
 import {
+	exact,
 	validateManifest,
 	pages,
 	discover,
@@ -104,7 +105,14 @@ export function candidates(
 			: controls.cancellation === "optional"
 				? prepaid
 				: standard;
-	return { dinner, first, alternative };
+	return {
+		dinner,
+		first:
+			peer && peer.category !== "restaurant" && !exact(peer, studio)
+				? undefined
+				: first,
+		alternative,
+	};
 }
 function ledger(dinner: Listing, node: Listing) {
 	return {
@@ -153,7 +161,11 @@ export async function evaluate(
 	await emit({ kind: "mandate", mandate: structuredClone(mandate) });
 	let conflict: Conflict = { decision: "NONE", violations: [] };
 	const single = plan.items.length === 1;
-	for (const node of single ? [dinner] : [first, alternative]) {
+	for (const node of single
+		? [dinner]
+		: first
+			? [first, alternative]
+			: [alternative]) {
 		if (conflict.violations.length)
 			await emit({ kind: "reroute", node: structuredClone(node) });
 		const fee = dinner.fee + (single ? 0 : node.fee);
