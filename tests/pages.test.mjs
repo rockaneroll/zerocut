@@ -462,3 +462,50 @@ test("a sibling document cannot import the nested offer or impersonate the studi
 	assert.deepEqual(result, { granted: false, messages: [] });
 	assert.deepEqual(errors, []);
 });
+
+test("the selected studio binds its name, service and workshop to the published offer", async (t) => {
+	const { p, errors } = await browser(t, 390);
+	await p.goto(home + "?merchant=shop_oak_pine");
+	await p.click("#connect");
+	await p.waitForSelector("#selected:visible");
+	for (const name of [
+		"a workshop",
+		"a service",
+		"Oak & Pine",
+		"a print workshop at Oak and Pine",
+		"a botanical print workshop",
+	]) {
+		await p.fill("#request", "Dinner + " + name + " under $55");
+		await p.click("#run");
+		await p.waitForSelector("#approval[open]");
+		assert.match(await p.innerText("#proposal"), /Oak & Pine[\s\S]*51\.75/);
+		await p.click("#declineBooking");
+		await p.waitForSelector("#run:enabled");
+		assert.ok(await p.isDisabled("#receipt"));
+	}
+	await p.fill("#request", "Dinner and parking at Oak & Pine under $55");
+	await p.click("#send");
+	assert.ok(await p.isDisabled("#mandate"));
+	assert.deepEqual(errors, []);
+});
+test("local studio answers separate known details from unpublished terms and never book", async (t) => {
+	const { p, errors } = await browser(t, 390);
+	await p.goto(shop);
+	await p.click("#askStudio");
+	for (const [q, a] of [
+		["", /enter/i],
+		["Are materials included?", /cotton paper/i],
+		["What time does it start?", /time.*not published/i],
+		["Is parking included?", /parking.*not published/i],
+		["Can I cancel for free?", /free cancellation/i],
+		["Can you book two seats?", /cannot book/i],
+		["When is the refund deadline?", /deadline.*not published/i],
+		["Can I bring a dog?", /not published/i],
+	]) {
+		await p.fill("#question", q);
+		await p.click("#answer");
+		await p.waitForSelector("#answer:enabled");
+		assert.match(await p.innerText("#terms"), a, q);
+	}
+	assert.deepEqual(errors, []);
+});

@@ -1057,7 +1057,7 @@ pre {
 	}
 }
 
-#tryExample {
+#tryExample, #resetDraft {
  color:var(--ink);
  text-decoration:underline;
  text-underline-offset: .3em;

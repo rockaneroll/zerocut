@@ -42,6 +42,21 @@ export function interpret(
 	)
 		return help;
 	let rest = input.replace(/\b3[ -]hours?\b/g, " ");
+	if (activity === "studio") {
+		rest = rest
+			.replace(
+				/\b(?:botanical )?(?:print )?(?:workshop|service|activity) at oak (?:&|and) pine\b/g,
+				"workshop",
+			)
+			.replace(/\boak (?:&|and) pine\b/g, "workshop")
+			.replace(/\bbotanical print workshop\b/g, "workshop")
+			.replace(/\bservice\b/g, "workshop");
+		activity = "workshop";
+	}
+	rest = rest.replace(
+		/\bdinner\s*\+\s*(?=(?:a )?(?:print )?(?:workshop|service|activity|parking)\b)/,
+		"dinner and ",
+	);
 	const days = rest.match(/\b(today|tomorrow|tonight)\b/g) ?? [];
 	if (days.length > 1) return timing;
 	rest = rest.replace(/\b(today|tomorrow|tonight)\b/g, " ");
