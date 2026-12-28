@@ -1,6 +1,7 @@
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { storeHeaders } from "../src/storefront.ts";
 import { kit } from "../src/builder.ts";
 import { validateManifest, binding, discover } from "../src/discovery.ts";
 import { merchantQuote, studio } from "../src/peer.ts";
@@ -20,8 +21,7 @@ export async function storefront(folder, home) {
 		cancellation: studio.cancellation,
 	});
 	const quote = await merchantQuote(async (file) => JSON.parse(files[file]));
-	files._headers +=
-		"  Content-Security-Policy: default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n";
+	files._headers += storeHeaders;
 	files["index.html"] = (await read("merchant/index.html"))
 		.replace("{{checkout}}", home + "/?merchant=" + quote.id)
 		.replace("{{price}}", (quote.price / 100).toFixed(2));
