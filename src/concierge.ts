@@ -57,7 +57,7 @@ export async function concierge(
 	emit: Observer,
 	testPrice = false,
 ) {
-	const catalog = await discover(local);
+	const catalog = auth.snapshot ?? (await discover(local));
 	const { graph } = catalog;
 	const { dinner, first, alternative } = candidates(catalog, auth.plan, peer);
 	let proposal: Proposal | undefined;

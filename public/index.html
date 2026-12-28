@@ -24,7 +24,7 @@
 <div class="eyebrow">Local commerce <span>/</span> <time id="when">Tonight</time> · 3 hours</div>
 <h1><span>One night.</span> <span>Zero surprises.</span></h1>
 <p><strong id="plan"><span id="activity">Dinner and a botanical print workshop</span> <span id="budget">under $60.</span></strong>
-Your agent checks every quote, blocks hidden fees, and books directly with local merchants at 0% commission. <!-- studio-link --></p>
+Your agent checks every quote, blocks hidden fees, and books directly with local merchants at 0% commission. <!-- studio-link --> <button class="text" id="compare" hidden disabled>Compare with Oak &amp; Pine</button></p>
 <img src="./print.svg" width="380" height="166" alt="">
 </div>
 <form id="ask">
@@ -44,6 +44,8 @@ Your agent checks every quote, blocks hidden fees, and books directly with local
 <button class="primary" id="run" disabled aria-busy="true"><span>Loading…</span><span aria-hidden="true">→</span></button>
 </div>
 <div id="problem" role="alert" hidden></div>
+<button class="text" hidden id="expand">Check approved offers again</button>
+<div hidden id="offers" role="status"></div>
 <section id="comparison">
 <div class="rule"><small id="phase">Preview · USD</small><small>Illustrative comparison · No real charges</small></div>
 <div id="progress" role="status" hidden></div>
@@ -129,7 +131,7 @@ Your agent checks every quote, blocks hidden fees, and books directly with local
 <button id="technical" aria-controls="payload" aria-expanded="false">Technical details</button><pre id="payload" hidden></pre></dialog>
 <dialog id="approval" aria-labelledby="approvalTitle">
 <h2 id="approvalTitle">Confirm simulated booking?</h2>
-<p id="proposal"></p>
+<p id="proposal"></p><details id="offerReview" hidden><summary>Compare workshop offers</summary><div></div></details>
 <label>Test a change at confirmation
 <select id="change"><option value="">Keep quoted terms</option><option value="price">Price rises $1</option><option value="policy">Cancellation changes</option><option value="fee">New $2 fee</option><option value="expiry">Quote expires</option><option value="merchant">Merchant switches</option></select></label>
 <form method="dialog" class="dialogActions"><button class="outline" id="declineBooking" value="cancel" autofocus>Cancel</button>
