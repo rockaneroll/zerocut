@@ -364,3 +364,54 @@ test("an unseen draft edit requires a new review, including a change with the sa
 	assert.ok(await p.isEnabled("#cap"));
 	assert.equal(await p.inputValue("#cap"), "6000");
 });
+
+test("a valid evening preview stays fixed across a minute but an expired start cannot be signed", async (t) => {
+	const p = await open(t);
+	const now = await p.evaluate(() =>
+		new Date(2026, 11, 27, 21, 41, 59).getTime(),
+	);
+	await p.clock.setFixedTime(new Date(now));
+	await p.fill("#request", "Dinner and a workshop under $55");
+	assert.match(await p.innerText("#intent"), /9:43/);
+	await p.clock.setFixedTime(new Date(now + 1000));
+	await p.click("#run");
+	await p.waitForSelector("#approval[open]");
+	await p.click("#declineBooking");
+	await p.waitForSelector("#send:enabled");
+	assert.equal((await signed(p)).starts, (now + 61000) / 1000);
+	await p.clock.setFixedTime(new Date(now + 62000));
+	await p.click("#send");
+	await p.waitForSelector("#send:enabled");
+	assert.ok(await p.isDisabled("#mandate"));
+	assert.ok(await p.isDisabled("#receipt"));
+	assert.match(await p.innerText("#reply"), /review/i);
+	assert.match(await p.innerText("#intent"), /9:45/);
+	await p.click("#send");
+	await p.waitForSelector("#approval[open]");
+	await p.click("#confirmBooking");
+	await p.waitForSelector("#receipt:enabled");
+	assert.equal((await signed(p)).starts, (now + 181000) / 1000);
+});
+
+test("relative days require fresh review after local midnight and an elapsed explicit time is rejected", async (t) => {
+	const p = await open(t);
+	const late = await p.evaluate(() =>
+		new Date(2026, 11, 27, 23, 59, 40).getTime(),
+	);
+	await p.clock.setFixedTime(new Date(late));
+	await p.fill("#request", "Dinner only tomorrow at 7 pm under $55");
+	const first = await p.innerText("#intent");
+	await p.clock.setFixedTime(new Date(late + 21000));
+	await p.click("#run");
+	await p.waitForSelector("#run:enabled");
+	assert.ok(await p.isDisabled("#mandate"));
+	assert.match(await p.innerText("#reply"), /review/i);
+	assert.notEqual(await p.innerText("#intent"), first);
+	await p.fill("#request", "Dinner only today at 00:04 under $55");
+	assert.match(await p.innerText("#intent"), /review/i);
+	await p.clock.setFixedTime(new Date(late + 260000));
+	await p.click("#run");
+	assert.ok(await p.isDisabled("#mandate"));
+	assert.ok(await p.isDisabled("#receipt"));
+	assert.match(await p.innerText("#reply"), /future/i);
+});
