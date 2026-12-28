@@ -64,6 +64,9 @@ async function open(t, width = 390) {
 		errors.push("external");
 		return r.abort();
 	});
+	await p.clock.setFixedTime(
+		new Date(await p.evaluate(() => new Date(2026, 11, 27, 12).getTime())),
+	);
 	await p.goto(origin);
 	await p.waitForSelector("#send:enabled");
 	t.after(() => assert.deepEqual(errors, []));
@@ -375,11 +378,11 @@ test("an unseen draft edit requires a new review, including a change with the sa
 test("a valid evening preview stays fixed across a minute but an expired start cannot be signed", async (t) => {
 	const p = await open(t);
 	const now = await p.evaluate(() =>
-		new Date(2026, 11, 27, 21, 41, 59).getTime(),
+		new Date(2026, 11, 27, 20, 41, 59).getTime(),
 	);
 	await p.clock.setFixedTime(new Date(now));
 	await p.fill("#request", "Dinner and a workshop under $55");
-	assert.match(await p.innerText("#intent"), /9:43/);
+	assert.match(await p.innerText("#intent"), /8:43/);
 	await p.clock.setFixedTime(new Date(now + 1000));
 	await p.click("#run");
 	await p.waitForSelector("#approval[open]");
@@ -392,7 +395,7 @@ test("a valid evening preview stays fixed across a minute but an expired start c
 	assert.ok(await p.isDisabled("#mandate"));
 	assert.ok(await p.isDisabled("#receipt"));
 	assert.match(await p.innerText("#reply"), /review/i);
-	assert.match(await p.innerText("#intent"), /9:45/);
+	assert.match(await p.innerText("#intent"), /8:45/);
 	await p.click("#send");
 	await p.waitForSelector("#approval[open]");
 	await p.click("#confirmBooking");

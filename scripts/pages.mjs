@@ -95,6 +95,7 @@ export async function buildPages(dir) {
 		for (const file of [
 			"entry.js",
 			"studio.js",
+			"hours.js",
 			"discovery.js",
 			"peer.js",
 			"model.js",

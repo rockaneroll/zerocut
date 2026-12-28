@@ -6,7 +6,10 @@ export function showOffers(
 	result: Awaited<ReturnType<typeof compareWorkshops>>,
 ) {
 	const title = document.createElement("strong");
-	title.textContent = "Workshop comparison · lowest eligible total";
+	title.textContent =
+		result.rows.length === 1
+			? "Requested workshop"
+			: "Workshop comparison · lowest eligible total";
 	panel.replaceChildren(title);
 	for (const { node, terms, issues } of result.rows) {
 		const reasons = [];

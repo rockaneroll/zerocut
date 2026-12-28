@@ -210,3 +210,10 @@ footer span {
 #terms {
 	overflow-wrap: anywhere;
 }
+
+.schedule {
+ font-size: .9rem;
+ line-height: 1.5;
+ border-left: 2px solid currentColor;
+ padding-left: 1rem;
+}
