@@ -265,6 +265,7 @@ try {
 	if (!response.ok || (await response.json()).name !== "ZeroCut") throw Error();
 	ready = true;
 	await update(false);
+	for (const control of controls) control.disabled = false;
 } catch {
 	status.textContent = "No active mandate";
 	el("problem").hidden = false;
