@@ -18,7 +18,9 @@ The reply includes the matching ID and a fresh simulation result with total cent
 
 ## Host a merchant kit
 
-Place the six files together at the site root. Load `webmcp.js` on the merchant page with `<script src="./webmcp.js" defer></script>`. The concierge reads only JSON. Hosts that ignore `_headers` must set `Access-Control-Allow-Origin: *` on the public JSON and serve it as `application/json`.
+For an existing website, place the six files together at the site root. Load `webmcp.js` on the merchant page with `<script src="./webmcp.js" defer></script>`. The concierge reads only JSON. Hosts that ignore `_headers` must set `Access-Control-Allow-Origin: *` on the public JSON and serve it as `application/json`.
+
+For a standalone preview, choose **Download storefront ZIP** or add `--storefront` to the CLI. The folder includes `index.html`, `store.css` and a restrictive header policy for the sample. Use **Check the downloaded files** on the unmodified eight-file folder. This tests the quote schema, pricing, script and page against a fresh local build. It does not establish ownership, verify live CORS or grant permission to contact a new site. Serve the folder over HTTPS and check the public JSON response headers separately.
 
 The [local walkthrough](../README.md) uses separate ports on the same loopback address. The merchant URL ends in the network name, such as `/shop_oak_pine`. It identifies the network in the manifest. The browser requests the documents at the origin root.
 

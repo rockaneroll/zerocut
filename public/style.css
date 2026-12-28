@@ -1230,3 +1230,38 @@ pre {
 	min-height: 2.5rem;
 	line-height: 2.5rem;
 }
+#downloadKit, #shopPreview {
+	width: 100%;
+	margin: var(--two) 0;
+}
+#shopPreview {
+	border-top: 3px solid;
+	border-bottom: 1px dashed;
+	background: var(--slip);
+	padding: var(--two);
+}
+#shopTitle {
+	font: 400 var(--title) / 1.15 var(--serif);
+	letter-spacing: -.04em;
+	overflow-wrap: anywhere;
+	margin: var(--one) 0;
+}
+#shopAmount {
+	color: var(--forest);
+	font: bold var(--body) var(--mono);
+}
+#shopTerms {
+	margin-bottom: 0;
+}
+#install {
+	font-size: var(--compact);
+	overflow-wrap: anywhere;
+}
+#install summary {
+	padding-block: var(--one);
+	cursor: pointer;
+}
+#verifyFiles {
+	font-size: var(--caption);
+	max-width: 100%;
+}

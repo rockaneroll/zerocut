@@ -78,7 +78,7 @@
 <section id="builder" hidden>
 <div class="eyebrow" id="builderKicker">zerocut-init</div>
 <h1 id="builderTitle">Merchant Node Builder</h1>
-<p>Publish a read-only quote on your own site. All six files are created in this tab.</p>
+<p>Preview a read-only offer, try it in checkout and download a static storefront. Everything stays in this tab.</p>
 <div class="workspace">
 <article>
 <h2>Business details</h2>
@@ -87,9 +87,17 @@
 <label>Price in USD<input id="price" inputmode="decimal" placeholder="e.g. 18.50"></label>
 <label>Cancellation<select id="cancellation"><option value="free">Free cancellation</option><option value="none">Non-refundable</option></select></label>
 <label id="walkField" hidden>Simulated walk from dinner (m)<input id="walk" inputmode="numeric" value="180"></label>
+<section id="shopPreview" hidden aria-label="Storefront preview"><small id="shopType"></small><h3 id="shopTitle"></h3><strong id="shopAmount"></strong><p id="shopTerms"></p></section>
 <button id="useKit" class="primary" aria-describedby="kitHint" disabled>Use in checkout</button>
+<button class="outline" id="downloadKit" disabled>Download storefront ZIP</button>
 <p id="kitHint" role="status"></p>
-<p>Choose a file to preview it. Download all six into one folder and load <code>webmcp.js</code> from the page. Pricing is simulated.</p>
+<details id="install">
+<summary>Check the downloaded files</summary>
+<p>Unzip the storefront. Select all eight files together to compare them with a fresh build of the same offer. The check runs here without executing the files.</p>
+<label>Storefront files<input type="file" multiple id="verifyFiles"></label>
+<p role="status" id="installResult"></p>
+<p>To host the sample, serve this folder over HTTPS with CORS on public JSON. Check your host’s response headers separately.</p>
+</details>
 <section id="peerPanel">
 <h3>Connect a published merchant</h3>
 <div id="importTerms" hidden>
@@ -106,6 +114,7 @@
 </article>
 <article class="outputs">
 <div class="rule"><h2>Node files</h2><small id="validity" role="status"></small></div>
+<p>Already have a site? Keep these six files together and load <code>webmcp.js</code> on your page. The ZIP adds a sample page and stylesheet.</p>
 <div id="files"></div>
 <pre id="preview"></pre>
 </article>

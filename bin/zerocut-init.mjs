@@ -2,10 +2,11 @@
 import { parseArgs } from "node:util";
 import { mkdir, open, unlink, rmdir } from "node:fs/promises";
 import { join } from "node:path";
+import { storefrontFiles } from "../dist/storefront.js";
 import { kit } from "../dist/builder.js";
 
 const usage =
-	'zerocut-init --name "Oak & Pine" --type restaurant|service|parking --price 18.50 --out node [--cancellation free|none] [--distance meters]';
+	'zerocut-init --name "Oak & Pine" --type restaurant|service|parking --price 18.50 --out node [--cancellation free|none] [--distance meters] [--storefront]';
 async function main() {
 	const { values: v } = parseArgs({
 		options: {
@@ -16,6 +17,7 @@ async function main() {
 			out: { type: "string" },
 			cancellation: { type: "string", default: "free" },
 			help: { type: "boolean" },
+			storefront: { type: "boolean" },
 		},
 	});
 	if (v.help) {
@@ -24,7 +26,7 @@ async function main() {
 	}
 	if (!v.name || !v.type || !v.price || !v.out)
 		throw Error("Missing arguments");
-	const files = kit({
+	const files = (v.storefront ? storefrontFiles : kit)({
 		name: v.name,
 		category: v.type,
 		price: v.price,
@@ -32,7 +34,11 @@ async function main() {
 		cancellation: v.cancellation,
 	});
 	await writeKit(v.out, files);
-	console.log("Validated six files for a simulated merchant node.");
+	console.log(
+		v.storefront
+			? "Created eight files for a simulated storefront."
+			: "Validated six files for a simulated merchant node.",
+	);
 }
 export async function writeKit(out, files) {
 	await mkdir(out);

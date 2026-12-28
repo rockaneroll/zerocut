@@ -69,6 +69,8 @@ Run `npm run screenshots` and open the printed file URL. The local gallery shows
 
 Open **Merchant Builder**, enter a name and a positive USD price, choose a business type and select **Use in checkout**. A restaurant replaces dinner. A local service or parking lot replaces the workshop. Use **Remove merchant** to return to the built-in catalog.
 
+Select **Download storefront ZIP** to include a sample page and stylesheet with the six node files. Unzip it, then select all eight files in **Check the downloaded files**. The browser recreates the same offer and compares every byte locally. To generate the same folder from the command line, add `--storefront` to the command below. This check covers the downloaded files only. The sample publishes a read-only offer and makes no booking or model request.
+
 For the two-site demo, leave the checkout running. In a second terminal, run `npm run merchant` and open `http://127.0.0.1:4174/`. Choose **Pair with dinner** on Oak & Pine. The checkout looks up the merchant name in its own approved catalog. Review the address, select **Connect merchant**, then **Run demo**. The studio session adds $13.75 to the $38 dinner. [Preparing two static sites](docs/peers.md) covers HTTPS packaging.
 
 To try your own cross-origin kit instead, stop the studio preview and keep the checkout running. In a second terminal at the repository root, generate an independent node in a new directory and start its local preview.

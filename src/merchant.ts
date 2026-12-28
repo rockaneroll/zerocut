@@ -1,4 +1,5 @@
-import { kit } from "./builder.ts";
+import { storefront, verifyStore } from "./storefront.ts";
+import { archive } from "./archive.ts";
 import {
 	approvedMerchant,
 	ChangedOffer,
@@ -130,7 +131,31 @@ export function merchantBuilder(
 	};
 	get("removePeer").onclick = () => select();
 
+	const download = get("downloadKit"),
+		sample = get("shopPreview"),
+		picker = get("verifyFiles"),
+		result = get("installResult");
+	picker.onchange = async () => {
+		const files = Array.from(picker.files ?? []);
+		result.textContent = "";
+		if (!files.length) return;
+		picker.disabled = true;
+		try {
+			const verified = await verifyStore(files);
+			result.textContent =
+				"Verified · " +
+				verified.name +
+				" · Eight matching files. Hosting has not been checked.";
+		} catch {
+			result.textContent =
+				"Invalid storefront. Select all eight original files from one download.";
+		} finally {
+			picker.disabled = false;
+		}
+	};
 	function refresh() {
+		sample.hidden = download.disabled = true;
+		download.onclick = null;
 		get("walkField").hidden = category.value === "restaurant";
 		files.replaceChildren();
 		use.disabled = true;
@@ -146,13 +171,30 @@ export function merchantBuilder(
 			"Enter a business name and a price to preview your files.";
 		if (!name.value.trim() || !price.value) return;
 		try {
-			const output = kit({
+			const shop = storefront({
 				name: name.value,
 				category: category.value,
 				price: price.value,
 				cancellation: cancellation.value,
 				distance: category.value === "restaurant" ? "180" : walk.value,
 			});
+			const output = shop.base;
+			get("shopType").textContent = shop.label + " / Simulated offer";
+			get("shopTitle").textContent = shop.title;
+			get("shopAmount").textContent = shop.price + " USD";
+			get("shopTerms").textContent = shop.terms;
+			sample.hidden = download.disabled = false;
+			download.onclick = () => {
+				const url = URL.createObjectURL(archive(shop.files));
+				const link = document.createElement("a");
+				link.download = shop.id + ".zip";
+				link.href = url;
+				link.click();
+				(document.getElementById("install") as HTMLDetailsElement).open = true;
+				picker.value = "";
+				result.textContent = "";
+				setTimeout(() => URL.revokeObjectURL(url), 1000);
+			};
 			use.disabled = connect.disabled;
 			use.onclick = () =>
 				attach(() =>
