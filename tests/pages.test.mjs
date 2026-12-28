@@ -76,9 +76,10 @@ const types = {
 	svg: "image/svg+xml",
 };
 async function browser(t, width) {
-	const { checkout, merchant } = await pair(t);
+	// Teardown runs in registration order. Stop the browser before removing routed files.
 	const b = await chromium.launch();
 	t.after(() => b.close());
+	const { checkout, merchant } = await pair(t);
 	const p = await b.newPage({
 		viewport: { width, height: 844 },
 		reducedMotion: "reduce",
@@ -644,5 +645,10 @@ test("the consumer handoff states the workshop, full terms and source once befor
 	await p.click("#builderTab");
 	assert.ok(await p.isEditable("#peerURL"));
 	assert.ok(await p.isVisible("#business"));
+	await p.waitForSelector("#approved:enabled");
+	await p.fill("#peerURL", "");
+	await p.click("#approved");
+	assert.equal(await p.inputValue("#peerURL"), target);
+	assert.deepEqual(visits, []);
 	assert.deepEqual(errors, []);
 });
