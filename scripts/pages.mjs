@@ -55,8 +55,8 @@ async function protect(folder, site) {
 		join(folder, "index.html"),
 		checkout
 			? markup.replace(
-					"stays with local merchants.",
-					'stays with local merchants. <a id="studioLink" href="' +
+					"<!-- studio-link -->",
+					'<a id="studioLink" href="' +
 						pages.merchant +
 						'" rel="noreferrer">Visit Oak &amp; Pine ↗</a>',
 				)

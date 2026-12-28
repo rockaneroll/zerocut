@@ -113,7 +113,11 @@ for (const width of [390, 768, 1280])
 		assert.equal(m.starts, tomorrow);
 		assert.equal(m.ends - m.starts, 10800);
 		assert.equal(m.maxDistanceMeters, 425);
-		assert.doesNotMatch(await p.innerText("#demo h1,#direct"), /workshop/i);
+		assert.doesNotMatch(await p.innerText("#demo h1"), /workshop/i);
+		assert.ok(await p.isVisible(".intro #plan"));
+		assert.match(await p.innerText("#plan"), /Dinner only under \$55\.25/);
+		assert.doesNotMatch(await p.innerText("#plan"), /workshop|press/i);
+		assert.match(await p.innerText("#direct"), /dinner/i);
 		assert.doesNotMatch(await p.innerText("#direct"), /workshop|press/i);
 		assert.match(await p.innerText("#direct"), /\$38\.00/);
 		assert.match(await p.innerText("#legacy"), /\$58\.00/);
@@ -197,13 +201,14 @@ test("custom strict caps, distance, unsupported and contradictory requests stop 
 		}),
 	);
 });
-test("a draft matches the headline, controls and item lines, and clearing it restores prior limits", async (t) => {
+test("a draft matches the visible plan, controls and item lines, and clearing it restores prior limits", async (t) => {
 	const p = await open(t);
 	await p.fill(
 		"#request",
 		"Dinner only tomorrow at 19:00 under $55.25 within 425 m",
 	);
-	assert.match(await p.innerText("#demo h1"), /dinner only/i);
+	await checkTitle(p);
+	assert.match(await p.innerText("#plan"), /dinner only under \$55\.25/i);
 	assert.doesNotMatch(await p.innerText("#when"), /tonight/i);
 	for (const id of ["legacy", "direct"])
 		assert.doesNotMatch(await p.innerText("#" + id), /workshop/i);
@@ -214,7 +219,9 @@ test("a draft matches the headline, controls and item lines, and clearing it res
 	assert.equal(await p.inputValue("#cap"), "6000");
 	assert.equal(await p.inputValue("#distance"), "500");
 	assert.ok(await p.isDisabled("#mandate"));
-	assert.match(await p.innerText("#demo h1"), /workshop/i);
+	await checkTitle(p);
+	assert.match(await p.innerText("#plan"), /workshop under \$60\./i);
+	await checkTonight(p);
 });
 test("exclusive walking limits differ from inclusive limits and precise kilometers survive conversion", async (t) => {
 	const p = await open(t);
@@ -414,4 +421,78 @@ test("relative days require fresh review after local midnight and an elapsed exp
 	assert.ok(await p.isDisabled("#mandate"));
 	assert.ok(await p.isDisabled("#receipt"));
 	assert.match(await p.innerText("#reply"), /future/i);
+});
+
+async function checkTonight(p) {
+	assert.equal(await p.textContent("#when"), "Tonight");
+	assert.equal(await p.innerText("#when"), "TONIGHT");
+}
+async function checkTitle(p) {
+	const title = p.locator("#demo h1");
+	assert.equal(await title.count(), 1);
+	assert.ok(await title.isVisible());
+	assert.equal(
+		(await title.innerText()).replace(/\s+/g, " "),
+		"One night. Zero surprises.",
+	);
+	assert.ok(await p.isVisible(".intro #plan"));
+}
+test("the headline stays fixed through edits, ambiguity, cancellation, merchant switches and reset", async (t) => {
+	const p = await open(t);
+	await checkTitle(p);
+	const workshop = "Dinner and a botanical print workshop under $60.";
+	assert.equal(await p.innerText("#plan"), workshop);
+	await checkTonight(p);
+	assert.match(await p.innerText(".intro"), /3 hours/i);
+	assert.match(
+		await p.innerText(".intro"),
+		/checks every quote, blocks hidden fees, and books directly with local merchants/i,
+	);
+	await p.selectOption("#cap", "8000");
+	await p.waitForSelector("#run:enabled");
+	assert.match(await p.innerText("#plan"), /under \$80\.$/);
+	await p.fill("#request", "Dinner only tomorrow at 6:45 pm under $43.05");
+	await checkTitle(p);
+	assert.equal(await p.innerText("#plan"), "Dinner only under $43.05.");
+	assert.match(await p.innerText("#when"), /6:45 PM/);
+	await p.click("#run");
+	await p.click("#declineBooking");
+	await p.waitForSelector("#run:enabled");
+	assert.equal(await p.innerText("#plan"), "Dinner only under $43.05.");
+	assert.ok(await p.isDisabled("#receipt"));
+	await p.fill("#request", "Dinner under $45 or $80");
+	await p.click("#run");
+	await checkTitle(p);
+	assert.doesNotMatch(await p.innerText("#plan"), /\$|workshop|dinner/i);
+	assert.doesNotMatch(await p.innerText("#when"), /6:45/);
+	assert.ok(await p.isDisabled("#mandate"));
+	await p.click("#resetDraft");
+	await checkTitle(p);
+	assert.match(await p.innerText("#plan"), /workshop under \$80\.$/);
+	await checkTonight(p);
+	await p.fill("#request", workshop);
+	await p.click("#send");
+	await p.waitForSelector("#approval[open]");
+	await p.click("#declineBooking");
+	await p.waitForSelector("#run:enabled");
+	await p.fill("#request", "");
+	await p.click("#builderTab");
+	await p.fill("#business", "Maple Studio");
+	await p.selectOption("#category", "service");
+	await p.fill("#price", "12");
+	await p.click("#useKit");
+	await p.waitForSelector("#run:enabled");
+	await checkTitle(p);
+	assert.match(
+		await p.innerText("#plan"),
+		/service.*Maple Studio.*under \$80/i,
+	);
+	await p.fill("#request", workshop);
+	await p.click("#run");
+	assert.ok(await p.isDisabled("#mandate"));
+	await p.fill("#request", "");
+	await p.click("#removePeer");
+	await p.waitForSelector("#run:enabled");
+	assert.doesNotMatch(await p.innerText("#plan"), /Maple Studio/);
+	assert.match(await p.innerText("#plan"), /workshop under \$80/);
 });

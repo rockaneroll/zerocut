@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "description": "Harbor Press offers a printmaking workshop.",
+    "description": "Harbor Press offers a botanical print workshop.",
     "merchant": {
       "name": "Harbor Press",
       "category": "service",
@@ -15,7 +15,7 @@
     {
       "name": "karpak_quote",
       "function": {
-        "description": "Quote a printmaking workshop in USD cents.",
+        "description": "Quote a botanical print workshop in USD cents.",
         "parameters": {
           "type": "object",
           "properties": {},
