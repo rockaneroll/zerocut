@@ -13,7 +13,8 @@ import { interpret, type Intent } from "./intent.ts";
 import { concierge } from "./concierge.ts";
 import { configure } from "./model.ts";
 
-import type { Listing } from "./discovery.ts";
+import { studio } from "./peer.ts";
+import { exact, type Listing } from "./discovery.ts";
 let peer: Listing | undefined;
 const localTime = (unix: number) =>
 	new Date(unix * 1000).toLocaleString("en-US", {
@@ -36,6 +37,7 @@ const send = el("send") as HTMLButtonElement;
 const example = el("tryExample") as HTMLButtonElement;
 const requestInput = el("request") as HTMLInputElement;
 const reply = el("reply");
+const clearDraft = el("resetDraft") as HTMLButtonElement;
 
 const reasons: Record<string, string> = {
 	SURGE: "hidden fee",
@@ -107,7 +109,11 @@ const buttonLabel = required(trigger.querySelector("span"));
 let signed: Authorization | undefined;
 let revision = 0;
 let ready = false;
+function studioSelected() {
+	return !!peer && exact(peer, studio);
+}
 function category() {
+	if (studioSelected()) return "workshop";
 	return peer?.category === "parking"
 		? "parking"
 		: peer?.category === "service"
@@ -140,7 +146,12 @@ function reset(draft?: Intent) {
 	el("live").textContent = "Standby";
 	el("phase").textContent = "Preview · USD";
 	setSummary("");
-	renderBill(peer?.category, undefined, false, single);
+	renderBill(
+		studioSelected() ? undefined : peer?.category,
+		undefined,
+		false,
+		single,
+	);
 }
 function mandateReport(m: Authorization["mandate"]) {
 	const plan = m.claims.constraints[0];
@@ -168,7 +179,7 @@ function mandateReport(m: Authorization["mandate"]) {
 }
 async function update(sign: boolean) {
 	initial = undefined;
-	requestInput.value = "";
+	buttonLabel.textContent = "Run demo";
 	const version = ++revision;
 	reset();
 	signed = undefined;
@@ -189,7 +200,8 @@ async function update(sign: boolean) {
 			sign ? authorize(options, peer) : undefined,
 		]);
 		if (version !== revision) return;
-		if (bill) renderBill(peer?.category, bill, true);
+		if (bill)
+			renderBill(studioSelected() ? undefined : peer?.category, bill, true);
 		if (draft) {
 			signed = draft;
 			mandateReport(draft.mandate);
@@ -212,8 +224,12 @@ merchantBuilder((next) => {
 	el("selection").textContent = peer
 		? "Selected merchant · " + peer.name + " · " + money(peer.price)
 		: "";
-	requestInput.value = "";
-	void update(true);
+	requestInput.placeholder =
+		"Dinner and " +
+		(category() === "parking" ? "parking" : "a " + category()) +
+		" under $55";
+	if (requestInput.value) requestInput.dispatchEvent(new Event("input"));
+	else void update(true);
 });
 for (const control of controls) control.onchange = () => void update(true);
 reset();
@@ -233,6 +249,7 @@ try {
 function busy(value: boolean) {
 	for (const input of [
 		trigger,
+		clearDraft,
 		example,
 		send,
 		requestInput,
@@ -242,13 +259,16 @@ function busy(value: boolean) {
 		el("removePeer") as HTMLButtonElement,
 	])
 		input.disabled = value;
+	if (!value && requestInput.value)
+		for (const control of controls) control.disabled = true;
 }
-function parse() {
+let submitted: ReturnType<typeof values> | undefined;
+function parse(useModel = !!client()) {
 	return interpret(
 		requestInput.value,
-		initial ?? values(),
-		category(),
-		!!client(),
+		submitted ?? initial ?? values(),
+		studioSelected() ? "studio" : category(),
+		useModel,
 	);
 }
 function describe(d: Intent) {
@@ -274,15 +294,25 @@ example.onclick = () => {
 	requestInput.setSelectionRange(0, 0);
 	requestInput.scrollLeft = 0;
 };
+clearDraft.onclick = () => {
+	requestInput.value = "";
+	requestInput.dispatchEvent(new Event("input"));
+	requestInput.focus();
+};
 let preview: Intent | string = "";
 requestInput.oninput = () => {
 	if (!ready) return;
 	signed = undefined;
 	initial ??= values();
 	preview = parse();
+	const typed = !!requestInput.value;
+	clearDraft.hidden = !typed;
+
+	buttonLabel.textContent = typed ? "Review locally" : "Run demo";
+	for (const control of controls) control.disabled = typed;
 	reset(typeof preview === "string" ? undefined : preview);
 	showLimits(typeof preview === "string" ? initial : preview);
-	if (!requestInput.value) initial = undefined;
+	if (!typed) initial = submitted = undefined;
 	status.textContent = "No active mandate";
 	el("intent").textContent =
 		typeof preview === "string"
@@ -305,31 +335,34 @@ function showLimits(draft: ReturnType<typeof values>) {
 	(el("cancel") as HTMLSelectElement).value = draft.cancellation;
 }
 trigger.onclick = () => {
-	initial = undefined;
-	requestInput.value = "";
-	void checkout();
+	if (requestInput.value || initial) submit(false);
+	else void checkout();
 };
 el("ask").onsubmit = (e) => {
 	e.preventDefault();
+	submit(!!client());
+};
+function submit(useModel: boolean) {
 	if (send.disabled) return;
-	const draft = parse();
+	const draft = parse(useModel);
 	if (typeof draft === "string") {
+		requestInput.dispatchEvent(new Event("input"));
 		reply.textContent = draft;
 		return;
 	}
-	if (typeof preview !== "string" && preview.starts !== draft.starts) {
-		preview = draft;
+	if (typeof preview === "string" || !exact(preview, draft)) {
+		requestInput.dispatchEvent(new Event("input"));
 		el("intent").textContent = "Review before signing · " + describe(draft);
 		reply.textContent =
-			"The start time changed. Review the new time and send again.";
+			"The request changed. Review the updated details and send again.";
 		return;
 	}
 	showLimits(draft);
-	initial = undefined;
+	submitted = values();
 	signed = undefined;
-	void checkout(requestInput.value.trim(), draft);
-};
-async function checkout(text?: string, draft?: Intent) {
+	void checkout(requestInput.value.trim(), draft, useModel);
+}
+async function checkout(text?: string, draft?: Intent, useModel = false) {
 	if (trigger.disabled) return;
 	busy(true);
 	const prepared =
@@ -458,7 +491,12 @@ async function checkout(text?: string, draft?: Intent) {
 					query.claims.cents + booking.claims.cents !== outcome.total
 				)
 					throw Error("Inconsistent settlement");
-				renderBill(peer?.category, bill, false, draft?.single);
+				renderBill(
+					studioSelected() ? undefined : peer?.category,
+					bill,
+					false,
+					draft?.single,
+				);
 				benefit.hidden = false;
 				progress.hidden = true;
 				const credit = money(query.claims.cents);
@@ -535,7 +573,13 @@ async function checkout(text?: string, draft?: Intent) {
 		const auth = prepared ?? (await authorize(values(), peer, draft));
 		if (!text) await run(event, peer, auth);
 		else {
-			reply.textContent = await concierge(text, client(), auth, peer, event);
+			reply.textContent = await concierge(
+				text,
+				useModel ? client() : undefined,
+				auth,
+				peer,
+				event,
+			);
 			if (el("seal").hidden) {
 				progress.hidden = true;
 				el("live").textContent = "No booking";
@@ -556,7 +600,7 @@ async function checkout(text?: string, draft?: Intent) {
 		el("phase").textContent = "Unconfirmed";
 		el("live").textContent = "Stopped";
 	} finally {
-		buttonLabel.textContent = text ? "Run demo" : "Run again";
+		buttonLabel.textContent = text ? "Review locally" : "Run again";
 		busy(false);
 	}
 }

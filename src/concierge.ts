@@ -204,6 +204,6 @@ export async function concierge(
 		(fallback.bill.merchant || fallback.bill.restaurant) +
 		" at " +
 		money(fallback.terms.total) +
-		". No booking. Use Run demo to simulate checkout."
+		". No booking. Choose Review locally to confirm without a model."
 	);
 }

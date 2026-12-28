@@ -295,3 +295,72 @@ test("the separate demo honors the visible limits of a typed draft", async (t) =
 	assert.equal(plan.cap, 4500);
 	assert.equal(plan.maxDistanceMeters, 300);
 });
+
+test("the main action reviews the visible draft and never substitutes a default booking", async (t) => {
+	const p = await open(t);
+	const request = "Dinner only tomorrow at 7 pm under $55";
+	await p.fill("#request", request);
+	await p.click("#run");
+	await p.waitForSelector("#approval[open]");
+	assert.match(await p.innerText("#proposal"), /\$38\.00/);
+	assert.ok(await p.isDisabled("#receipt"));
+	await p.click("#declineBooking");
+	await p.waitForSelector("#run:enabled");
+	assert.equal(await p.inputValue("#request"), request);
+	assert.ok(await p.isDisabled("#receipt"));
+	const plan = await signed(p);
+	assert.deepEqual(plan.items, ["dinner"]);
+	assert.equal(plan.cap, 5500);
+	assert.equal(
+		plan.starts,
+		await p.evaluate(() => {
+			const d = new Date();
+			d.setDate(d.getDate() + 1);
+			return d.setHours(19, 0, 0, 0) / 1000;
+		}),
+	);
+	await p.click("#run");
+	await p.click("#confirmBooking");
+	await p.waitForSelector("#receipt:enabled");
+	assert.match(await p.innerText("#direct"), /38\.00/);
+	for (const text of [
+		"Dinner under $45 or $55",
+		"  ",
+		"Dinner and Oak & Pine under $55",
+		"Dinner only and parking",
+	]) {
+		await p.fill("#request", text);
+		await p.click("#run");
+		await p.waitForSelector("#run:enabled");
+		assert.match(await p.innerText("#reply"), /clarify|enter|choose/i);
+		for (const button of ["#mandate", "#receipt"])
+			assert.ok(await p.isDisabled(button));
+		assert.ok(!(await p.isVisible("#approval")));
+	}
+	await p.click("#resetDraft");
+	assert.equal(await p.inputValue("#request"), "");
+	assert.ok(await p.isDisabled("#mandate"));
+	await p.click("#run");
+	await p.waitForSelector("#receipt:enabled");
+	assert.match(await p.innerText("#direct"), /52\.00/);
+});
+test("an unseen draft edit requires a new review, including a change with the same start time", async (t) => {
+	const p = await open(t);
+	await p.fill("#request", "Dinner under $55");
+	await p.evaluate(() => {
+		document.querySelector("#request").value =
+			"Dinner and a workshop under $70";
+	});
+	await p.click("#run");
+	await p.waitForSelector("#run:enabled");
+	assert.ok(await p.isDisabled("#mandate"));
+	assert.match(await p.innerText("#intent"), /70\.00/);
+	assert.ok(await p.isDisabled("#cap"));
+	await p.press("#request", "Enter");
+	await p.waitForSelector("#approval[open]");
+	await p.click("#declineBooking");
+	await p.waitForSelector("#run:enabled");
+	await p.fill("#request", "");
+	assert.ok(await p.isEnabled("#cap"));
+	assert.equal(await p.inputValue("#cap"), "6000");
+});

@@ -35,6 +35,36 @@ function configure(value: string) {
 }
 get("useKey").onclick = () => configure(key.value.trim());
 clear.onclick = () => configure("");
+function localAnswer(question: string, terms: string) {
+	if (/\b(book|reserve|booking|reservation|seats?)\b/i.test(question))
+		return "The studio cannot book seats. Pair with dinner for a simulation only.";
+	const answer: string[] = [];
+	if (/\b(parking|park)\b/i.test(question))
+		answer.push("Parking details are not published.");
+	if (/\b(deadline|cutoff|until|notice)\b/i.test(question))
+		answer.push("A cancellation deadline is not published.");
+	if (
+		/\b(when|time|start|duration|long|hours?|tonight|availability|available)\b/i.test(
+			question,
+		)
+	)
+		answer.push("Exact times and availability are not published.");
+	if (
+		/\b(materials?|paper|ink|supplies|make|included)\b/i.test(question) &&
+		!/\bparking\b/i.test(question)
+	)
+		answer.push(
+			"All print materials are included. Take home a botanical print on cotton paper.",
+		);
+	if (
+		/\b(cost|price|much|terms|cancel\w*|refund\w*|free|fee)\b/i.test(question)
+	)
+		answer.push(terms);
+	return (
+		answer.join(" ") ||
+		"That detail is not published. Ask about price, cancellation or materials."
+	);
+}
 send.onclick = async () => {
 	const question = get("question").value.trim();
 	if (!question) {
@@ -54,7 +84,7 @@ send.onclick = async () => {
 		const terms =
 			"Oak & Pine · $13.75 · Free cancellation. No reservation or charge.";
 		if (!current) {
-			output.textContent = terms;
+			output.textContent = localAnswer(question, terms);
 			return;
 		}
 		const messages: object[] = [

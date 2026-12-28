@@ -141,10 +141,21 @@ test("provider diagnostics classify failures, protect secrets, and never commit 
 	}
 	assert.equal(calls.length, 8);
 	await p.click("#run");
+	await p.waitForSelector("#approval[open]");
+	assert.equal(
+		await p.inputValue("#request"),
+		"Dinner and a workshop under $60",
+	);
+	assert.match(await p.innerText("#proposal"), /Harbor Press[\s\S]*52\.00/);
+	assert.ok(await p.isDisabled("#receipt"));
+	assert.equal(calls.length, 8);
+	await p.click("#confirmBooking");
 	await p.waitForSelector("#receipt:enabled");
+	assert.equal(calls.length, 8);
 	set((r) => r.fulfill({ status: 429, body: secret }));
 	await p.click("#explain");
 	await p.waitForSelector("#explain:enabled");
+	assert.equal(calls.length, 9);
 	assert.match(await p.innerText("#modelResult"), /rate|quota/i);
 	assert.ok(await p.isEnabled("#receipt"));
 	await check();
