@@ -22,8 +22,16 @@ for (const width of [390, 768, 1280])
 			await p.goto(origin);
 			await p.waitForSelector("#run:enabled");
 			async function headings() {
-				const [headline, activity] = await p
-					.locator("#demo h1,#activity")
+				const title = p.locator("#demo h1");
+				assert.equal(await title.count(), 1);
+				assert.ok(await title.isVisible());
+				assert.equal(
+					(await title.innerText()).replace(/\s+/g, " "),
+					"One night. Zero surprises.",
+				);
+				assert.ok(await p.isVisible(".intro #plan"));
+				const [headline, ...words] = await p
+					.locator("#demo h1, #demo h1 span")
 					.evaluateAll((ns) =>
 						ns.map((n) => {
 							const {
@@ -43,7 +51,8 @@ for (const width of [390, 768, 1280])
 						}),
 					);
 				assert.equal(headline.fontStyle, "normal");
-				assert.deepEqual(headline, activity);
+				assert.equal(words.length, 2);
+				for (const word of words) assert.deepEqual(headline, word);
 				assert.ok(
 					await p
 						.locator("#run")
@@ -106,6 +115,11 @@ for (const width of [390, 768, 1280])
 			await p.waitForSelector("#run:enabled");
 			await headings();
 			assert.match(await p.innerText("#activity"), /parking/i);
+			assert.match(
+				await p.innerText("#plan"),
+				/parking.*Market Square.*under \$60/i,
+			);
+			assert.doesNotMatch(await p.innerText("#plan"), /workshop/i);
 			assert.match(await p.innerText("#direct"), /estimate|preview/i);
 			await p.click("#run");
 			await p.waitForSelector("#receipt:enabled");

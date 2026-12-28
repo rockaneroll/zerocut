@@ -123,17 +123,38 @@ function category() {
 			? "service"
 			: "workshop";
 }
+function basket(single: boolean) {
+	const dinner =
+		peer?.category === "restaurant" ? "Dinner at " + peer.name : "Dinner";
+	if (single) return dinner + " only";
+	if (peer?.category === "parking")
+		return dinner + " and parking at " + peer.name;
+	if (peer?.category === "service" && !studioSelected())
+		return dinner + " and a local service from " + peer.name;
+	return (
+		dinner +
+		" and a botanical print workshop" +
+		(studioSelected() ? " at " + studio.name : "")
+	);
+}
 function reset(draft?: Intent) {
 	const single = draft?.single ?? false;
-	el("meal").textContent = single ? "Dinner only." : "Dinner &";
-	el("activity").textContent = single
-		? ""
-		: category() === "parking"
-			? "nearby parking."
-			: category() === "service"
-				? "a local service."
-				: "a print workshop.";
-	el("when").textContent = draft ? localTime(draft.starts) : "Tonight";
+	const pending = !!requestInput.value && !draft;
+	const cap = money(values().cap).replace(/\.00$/, "");
+	el("activity").textContent = pending
+		? "Clarify your request to see the plan."
+		: basket(single);
+	el("budget").textContent = pending ? "" : "under " + cap + ".";
+	el("when").textContent = draft
+		? localTime(draft.starts)
+		: pending
+			? "Time pending"
+			: "Tonight";
+	requestInput.placeholder =
+		"Dinner and " +
+		(category() === "parking" ? "parking" : "a " + category()) +
+		" under " +
+		cap;
 	el("intent").textContent = "";
 	reply.textContent = "";
 	for (const [id] of rows) report(id, "—", "");
@@ -159,6 +180,7 @@ function reset(draft?: Intent) {
 }
 function mandateReport(m: Authorization["mandate"]) {
 	const plan = m.claims.constraints[0];
+	el("when").textContent = localTime(plan.starts);
 	report(
 		"identity",
 		m.claims.kya.score + " · Sample",
@@ -229,10 +251,6 @@ merchantBuilder((next, address) => {
 	el("selection").textContent = peer
 		? "Selected merchant · " + peer.name + " · " + money(peer.price)
 		: "";
-	requestInput.placeholder =
-		"Dinner and " +
-		(category() === "parking" ? "parking" : "a " + category()) +
-		" under $55";
 	if (requestInput.value) requestInput.dispatchEvent(new Event("input"));
 	else void update(!peerAddress);
 });
@@ -319,8 +337,8 @@ requestInput.oninput = () => {
 
 	buttonLabel.textContent = typed ? "Review locally" : "Run demo";
 	for (const control of controls) control.disabled = typed;
-	reset(typeof preview === "string" ? undefined : preview);
 	showLimits(typeof preview === "string" ? initial : preview);
+	reset(typeof preview === "string" ? undefined : preview);
 	if (!typed) initial = submitted = undefined;
 	status.textContent = "No active mandate";
 	el("intent").textContent =

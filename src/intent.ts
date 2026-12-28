@@ -49,10 +49,11 @@ export function interpret(
 				"workshop",
 			)
 			.replace(/\boak (?:&|and) pine\b/g, "workshop")
-			.replace(/\bbotanical print workshop\b/g, "workshop")
 			.replace(/\bservice\b/g, "workshop");
 		activity = "workshop";
 	}
+	if (activity === "workshop")
+		rest = rest.replace(/\bbotanical print workshop\b/g, "workshop");
 	rest = rest.replace(
 		/\bdinner\s*\+\s*(?=(?:a )?(?:print )?(?:workshop|service|activity|parking)\b)/,
 		"dinner and ",

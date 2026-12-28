@@ -5,7 +5,7 @@
       "name": "dowhat",
       "front_man": "concierge",
       "hocon": "./dowhat.network.json",
-      "description": "Arrange dinner and a printmaking workshop within a signed spending limit."
+      "description": "Arrange dinner and a botanical print workshop within a signed spending limit."
     },
     {
       "name": "ember",
@@ -17,13 +17,13 @@
       "name": "arena",
       "front_man": "arena_quote",
       "hocon": "./arena.network.json",
-      "description": "Central Press offers a printmaking workshop."
+      "description": "Central Press offers a botanical print workshop."
     },
     {
       "name": "karpak",
       "front_man": "karpak_quote",
       "hocon": "./karpak.network.json",
-      "description": "Harbor Press offers a printmaking workshop."
+      "description": "Harbor Press offers a botanical print workshop."
     }
   ],
   "llm_router": {

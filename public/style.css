@@ -217,13 +217,18 @@ h1 {
 	letter-spacing: -0.05em;
 }
 
+#budget,
 #studioLink {
 	white-space: nowrap;
 }
 .intro p {
 	grid-area: description;
-	max-width: 33rem;
+	max-width: 38rem;
 	line-height: 1.5;
+}
+#plan {
+	display: block;
+	overflow-wrap: anywhere;
 }
 #controls {
 	border-block: 1px solid;

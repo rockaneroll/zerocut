@@ -54,7 +54,12 @@ test("live controls change signed routing and receipt math for all 18 baskets", 
 	const p = await b.newPage({ reducedMotion: "reduce" });
 	p.setDefaultTimeout(4000);
 	await p.goto(origin);
-	assert.match(await p.locator("h1").first().innerText(), /print/i);
+	assert.equal(
+		(await p.innerText("#demo h1")).replace(/\s+/g, " "),
+		"One night. Zero surprises.",
+	);
+	assert.ok(await p.isVisible(".intro #activity"));
+	assert.match(await p.innerText(".intro #activity"), /print/i);
 	assert.match(await p.innerText("#demo"), /illustrative/i);
 	const ids = new Set();
 	for (const cap of [4500, 6000, 8000])
@@ -63,6 +68,10 @@ test("live controls change signed routing and receipt math for all 18 baskets", 
 				await p.selectOption("#cap", String(cap));
 				await p.selectOption("#cancel", cancellation);
 				await p.selectOption("#distance", String(distance));
+				assert.equal(
+					await p.innerText("#plan"),
+					"Dinner and a botanical print workshop under $" + cap / 100 + ".",
+				);
 				assert.equal(await p.isDisabled("#receipt"), true);
 				await p.click("#run");
 				await p.waitForSelector("#run:enabled");
