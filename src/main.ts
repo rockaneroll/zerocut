@@ -269,12 +269,14 @@ function busy(value: boolean) {
 		for (const control of controls) control.disabled = true;
 }
 let submitted: ReturnType<typeof values> | undefined;
-function parse(useModel = !!client()) {
+let reviewedAt = 0;
+function parse(at: number, useModel = !!client()) {
 	return interpret(
 		requestInput.value,
 		submitted ?? initial ?? values(),
 		studioSelected() ? "studio" : category(),
 		useModel,
+		at,
 	);
 }
 function describe(d: Intent) {
@@ -310,7 +312,8 @@ requestInput.oninput = () => {
 	if (!ready) return;
 	signed = undefined;
 	initial ??= values();
-	preview = parse();
+	reviewedAt = Math.floor(Date.now() / 1000);
+	preview = parse(reviewedAt);
 	const typed = !!requestInput.value;
 	clearDraft.hidden = !typed;
 
@@ -354,7 +357,15 @@ el("testChange").onclick = () => {
 };
 function submit(useModel: boolean, testPrice = false) {
 	if (send.disabled) return;
-	const draft = parse(useModel);
+	// Keep the proposed start while it is still actionable. Reinterpret relative days at midnight.
+	const now = Math.floor(Date.now() / 1000);
+	const current =
+		typeof preview !== "string" &&
+		now >= reviewedAt &&
+		preview.starts > now + 10 &&
+		new Date(now * 1000).toDateString() ===
+			new Date(reviewedAt * 1000).toDateString();
+	const draft = parse(current ? reviewedAt : now, useModel);
 	if (typeof draft === "string") {
 		requestInput.dispatchEvent(new Event("input"));
 		reply.textContent = draft;
