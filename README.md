@@ -6,6 +6,10 @@ Local merchants pay commissions on each sale. Buyers can face surprise fees at c
 
 Choose **Run demo** without a key, or follow **Visit Oak & Pine** and return with **Pair with dinner at ZeroCut**. Review the $13.75 studio offer and choose **Connect merchant**. Dinner and the workshop total $51.75. All payments and bookings are simulated.
 
+For a stricter test, ask for “Dinner and a workshop tomorrow at 7 pm under $52, within 250 m, free cancellation”. The built-in offers fail. Choose **Compare with Oak & Pine** to check the published $51.75 option at 180 m, then confirm or decline. Naming the studio excludes other workshops. Visiting the studio keeps normalized limits for up to 30 minutes in the same tab. Returning requires a fresh review.
+
+Dinner can start from 5 pm through 9 pm in the browser’s local time. The simulated workshop begins 90 minutes later and lasts 90 minutes. The demo prices one guest. Live seat availability is unknown.
+
 ## Run a checkout
 
 Use Node.js 26.15.1 LTS and its bundled npm. With nvm installed, run these commands from a Git checkout.
@@ -55,6 +59,14 @@ The buyer saves $20.00 on fees. The merchants retain $14.56 more from the sale. 
 
 Choose **Adjust comparison fees** to vary the buyer fee and commission after checkout. The signed mandate, rejected offer and receipt stay unchanged. **Reset fees** restores the example. **Test a $1 price rise** opens a fresh local confirmation with a simulated change selected.
 
+### Fee examples
+
+The 28% commission and $20 buyer fee are adjustable examples. At 300 identical orders, $52 × 28% gives $14.56 per order and $4,368 in gross commission avoided across both merchants per month. Calculate each order in cents before multiplying. The buyer fee is separate. Actual earnings depend on demand, processing charges and operating costs.
+
+Public benchmarks checked 2026-12-28 include [DoorDash US Marketplace](https://merchants.doordash.com/en-us/products/marketplace), which lists restaurant delivery commissions of 15%, 25% and 30%, and [Airbnb service fees](https://www.airbnb.com/help/article/1857), which describes a typical 20% fee for experiences. These rates cover different services. Neither source prices this combined basket.
+
+### Try different limits
+
 Change a spending or walking limit, or the cancellation policy, to review another plan. A connected merchant is checked again before signing.
 
 - Set **Spend under** to $45. Neither offer qualifies. The run stops at $0.00.
@@ -69,7 +81,9 @@ Run `npm run screenshots` and open the printed file URL. The local gallery shows
 
 Open **Merchant Builder**, enter a name and a positive USD price, choose a business type and select **Use in checkout**. A restaurant replaces dinner. A local service or parking lot replaces the workshop. Use **Remove merchant** to return to the built-in catalog.
 
-Select **Download storefront ZIP** to include a sample page and stylesheet with the six node files. Unzip it, then select all eight files in **Check the downloaded files**. The browser recreates the same offer and compares every byte locally. To generate the same folder from the command line, add `--storefront` to the command below. This check covers the downloaded files only. The sample publishes a read-only offer and makes no booking or model request.
+Select **Download storefront ZIP** to include a sample page and stylesheet with the six node files. Unzip it, then select all eight files in **Check the downloaded files or published offer**. The browser recreates the same offer and compares every byte locally. To generate the same folder from the command line, add `--storefront` to the command below. This check covers the downloaded files only. The sample publishes a read-only offer and makes no booking or model request.
+
+To test public discovery, choose **Try the Oak & Pine example**, open **Check the downloaded files or published offer** and choose **Check published offer**. The browser reads the approved merchant’s manifest, network and pricing, checks HTTPS and wildcard CORS and compares the terms with your form. Try changing the price by a cent to see a mismatch. The check sends no form values and uploads no files. A new merchant needs HTTPS hosting and approval of its exact network URL before it can be discovered here.
 
 For the two-site demo, leave the checkout running. In a second terminal, run `npm run merchant` and open `http://127.0.0.1:4174/`. Choose **Pair with dinner** on Oak & Pine. The checkout looks up the merchant name in its own approved catalog. Review the address, select **Connect merchant**, then **Run demo**. The studio session adds $13.75 to the $38 dinner. [Preparing two static sites](docs/peers.md) covers HTTPS packaging.
 

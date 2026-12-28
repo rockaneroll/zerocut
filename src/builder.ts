@@ -108,6 +108,7 @@ export function kit(input: Details): Record<string, string> {
 		"webmcp.js": snippet(front, description, merchant),
 		"pricing.json": json(pricing),
 		"links.json": json(links),
-		_headers: "/*\n  Access-Control-Allow-Origin: *\n",
+		_headers:
+			"/*\n  Access-Control-Allow-Origin: *\n  Access-Control-Expose-Headers: Access-Control-Allow-Origin\n",
 	};
 }

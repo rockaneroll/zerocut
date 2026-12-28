@@ -11,7 +11,7 @@ import {
 import { requirement } from "./core/pricing.ts";
 
 const limit = 32768;
-export async function jsonResource(url: URL) {
+export async function jsonResource(url: URL, requireCors = false) {
 	const options: RequestInit & { targetAddressSpace?: string } = {
 		credentials: "omit",
 		redirect: "error",
@@ -30,6 +30,11 @@ export async function jsonResource(url: URL) {
 			throw Error("Public network restriction unavailable");
 	}
 	const response = await fetch(url, options);
+	if (
+		requireCors &&
+		response.headers.get("access-control-allow-origin") !== "*"
+	)
+		throw Error("Missing public CORS");
 	const type = response.headers
 		.get("content-type")
 		?.split(";")[0]
@@ -133,11 +138,11 @@ export class ChangedOffer extends Error {
 		this.observed = observed;
 	}
 }
-export async function loadPeer(target: string) {
+export async function loadPeer(target: string, requireCors = false) {
 	const peer = await approvedMerchant();
 	if (target !== peer.merchant) throw Error("Unapproved peer");
 	const quote = await merchantQuote(
-		(file) => jsonResource(new URL(file, peer.merchant)),
+		(file) => jsonResource(new URL(file, peer.merchant), requireCors),
 		peer.name,
 	);
 	if (peer.name === studio.id && !exact(quote, studio))

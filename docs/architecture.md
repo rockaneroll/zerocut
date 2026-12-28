@@ -45,3 +45,11 @@ The [ledger](../src/core/ledger.ts) prices the accepted basket twice. The illust
 ## Trust boundary
 
 The sample signs real data with temporary keys. It models the holder, merchant and payer in one tab. Merchant identities, distances, settlement addresses and trust scores are illustrative. Signatures prove consistency with those keys, without attesting to a real business or an on-chain transfer. The model cannot change the signed limits, supply a payment signature or bypass Intent Diff.
+
+## Studio comparison and public discovery
+
+The optional workshop comparison reads the single approved studio listing. It ranks eligible offers by total after applying the same budget, distance, time and cancellation checks used for checkout. A named studio request narrows the candidates to that listing. Rechecking the compared catalog and public offer prevents stale selection before the simulated receipt. A failed comparison never expands the authorized budget.
+
+A studio visit can preserve an unsigned draft for 30 minutes in the current tab. The normalized fields include spending and walking limits, start time, cancellation policy, dinner-only selection and whether the studio was named. Returning re-parses these constraints and requires a new decision. No model credentials, messages or signatures are saved with the draft.
+
+Merchant Builder separates local file verification from public discovery. The public check uses the checkout’s existing approved network address. It validates the merchant manifest, network and pricing over HTTPS and requires visible wildcard CORS headers on all three responses. On a separate origin, a host must also expose that response header for the browser to inspect it. Unlisted networks remain local previews. The check cannot register a new merchant or publish files.

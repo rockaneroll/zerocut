@@ -66,10 +66,14 @@ Your agent checks every quote, blocks hidden fees, and books directly with local
 <summary>Adjust comparison fees</summary>
 <p>Illustrative platform rates. The buyer pays the subtotal plus a flat fee. The merchant keeps the subtotal less commission, rounded to cents. These assumptions never change the quoted price or the blocked offer.</p>
 <div>
-<label>Commission<select id="rate"><option value="0">0%</option><option value="10">10%</option><option value="20">20%</option><option value="28" selected>28%</option><option value="35">35%</option></select></label>
+<label>Commission<select id="rate"><option value="0">0%</option><option value="10">10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="28" selected>28%</option><option value="30">30%</option><option value="35">35%</option></select></label>
 <label>Buyer fee<select id="buyerFee"><option value="0">$0</option><option value="500">$5</option><option value="1000">$10</option><option value="2000" selected>$20</option></select></label>
+<label>Orders per month<input id="volume" inputmode="numeric" value="300"></label>
 <button class="text" id="defaultFees">Reset fees</button>
 </div>
+<p>Estimated commission avoided across all merchants on identical orders</p>
+<output id="monthly" for="volume rate"></output>
+<p>Gross estimate before processing and operating costs. Buyer fees are excluded. <a href="https://github.com/rockaneroll/zerocut#fee-examples" target="_blank" rel="noopener noreferrer">Fee examples and sources</a></p>
 </details>
 </div>
 <section class="protocol">
@@ -81,10 +85,11 @@ Your agent checks every quote, blocks hidden fees, and books directly with local
 <section id="builder" hidden>
 <div class="eyebrow" id="builderKicker">zerocut-init</div>
 <h1 id="builderTitle">Merchant Node Builder</h1>
-<p>Preview a read-only offer, try it in checkout and download a static storefront. Everything stays in this tab.</p>
+<p>Preview a read-only offer, try it in checkout and download a static storefront. Your details stay in this tab.</p>
 <div class="workspace">
 <article>
 <h2>Business details</h2>
+<button class="text" id="studioSample">Try the Oak &amp; Pine example</button>
 <label>Business name<input id="business" placeholder="e.g. Oak &amp; Pine" maxlength="48"></label>
 <label>Business type<select id="category"><option value="restaurant">Restaurant</option><option value="service">Local service</option><option value="parking">Parking lot</option></select></label>
 <label>Price in USD<input id="price" inputmode="decimal" placeholder="e.g. 18.50"></label>
@@ -95,11 +100,15 @@ Your agent checks every quote, blocks hidden fees, and books directly with local
 <button class="outline" id="downloadKit" disabled>Download storefront ZIP</button>
 <p id="kitHint" role="status"></p>
 <details id="install">
-<summary>Check the downloaded files</summary>
+<summary>Check the downloaded files or published offer</summary>
 <p>Unzip the storefront. Select all eight files together to compare them with a fresh build of the same offer. The check runs here without executing the files.</p>
 <label>Storefront files<input type="file" multiple id="verifyFiles"></label>
 <p role="status" id="installResult"></p>
-<p>To host the sample, serve this folder over HTTPS with CORS on public JSON. Check your host’s response headers separately.</p>
+<p>Serve the folder over HTTPS with wildcard CORS on public JSON. On another origin, expose the Access-Control-Allow-Origin header as shown in the download. Ask the checkout operator to approve the exact network URL.</p>
+<h3>Can checkout find this offer?</h3>
+<p>Compare your form with the approved site’s manifest, network and pricing. This check reads public files only. It cannot publish a storefront.</p>
+<button class="outline" id="checkListing" disabled>Check published offer</button>
+<p role="status" id="listingResult"></p>
 </details>
 <section id="peerPanel">
 <h3>Connect a published merchant</h3>
