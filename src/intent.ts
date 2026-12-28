@@ -1,3 +1,4 @@
+import { nextEvening } from "./hours.ts";
 import { nightOut } from "./core/mandate.ts";
 import type { Controls } from "./runtime.ts";
 
@@ -15,8 +16,32 @@ export function interpret(
 		"Clarify the basket and limits. Try “Dinner only tomorrow at 7 pm under $55” or “Dinner and a workshop within 400 m”.";
 	const timing =
 		"Choose one future start today or tomorrow, such as tomorrow at 7 pm or 18:30.";
-	const input = text.trim().toLowerCase().replace(/\s+/g, " ");
-	const base = { ...current, single: false, starts: nightOut(now).starts };
+	const base = {
+		...current,
+		single: false,
+		starts: nextEvening(nightOut(now).starts),
+	};
+	const input = text
+		.trim()
+		.toLowerCase()
+		.replace(/\s+/g, " ")
+		.replace(/^can you (?:please )?find /, "find ")
+		.replace(/^i have (\$[\d.]+) for /, "under $1 for ")
+		.replace(/\bno hidden fees\b/g, " ")
+		.replace(
+			/\bno more than (\d+(?:\.\d+)?)\s*(km|m|metres?|meters?) away\b/g,
+			"within $1 $2",
+		);
+	if (
+		/\bfor (?:two|three|four|five|six|\d+ (?:people|guests?|adults?|persons?))\b/.test(
+			input,
+		)
+	)
+		return "Clarify party size. This simulation prices one guest only. No group booking was made.";
+	if ((input.match(/\b(today|tomorrow|tonight)\b/g) ?? []).length > 1)
+		return "Choose one day and one future start for this plan.";
+	if ((input.match(/\$\s*\d/g) ?? []).length > 1)
+		return "Clarify the limit. Choose one budget for the whole plan.";
 	if (!input) return "Enter a request or choose Run demo.";
 	// A general question can reach the configured router with the visible basket.
 	if (
@@ -120,7 +145,8 @@ export function interpret(
 			/(?:\b(?:under|below|budget(?: of)?|usd)\s+\$?|\$\s*)(\d+)(?:\.(\d{1,2}))?\b(?:\s*(?:usd|dollars?)\b)?/g,
 		),
 	];
-	if (amounts.length > 1) return help;
+	if (amounts.length > 1)
+		return "Clarify the limit. Choose one budget for the whole plan.";
 	const amount = amounts[0];
 	if (amount) {
 		const cap =
@@ -136,7 +162,8 @@ export function interpret(
 	if (rest.match(optional)) {
 		base.cancellation = "optional";
 		rest = rest.replace(optional, " ");
-		if (rest.match(free)) return help;
+		if (rest.match(free))
+			return "Choose one cancellation policy. Require free cancellation or allow non-refundable offers.";
 	}
 	if (rest.match(free)) {
 		base.cancellation = "free";

@@ -72,6 +72,9 @@ async function visit(t, model, provider = "chat") {
 		}
 		return r.continue();
 	});
+	await p.clock.setFixedTime(
+		new Date(await p.evaluate(() => new Date(2026, 11, 27, 12).getTime())),
+	);
 	await p.goto(origin);
 	await p.waitForSelector("#run:enabled");
 	if (model) {

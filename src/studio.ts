@@ -1,3 +1,4 @@
+import { slots, lesson } from "./hours.ts";
 import {
 	exact,
 	parameters,
@@ -44,11 +45,19 @@ function localAnswer(question: string, terms: string) {
 	if (/\b(deadline|cutoff|until|notice)\b/i.test(question))
 		answer.push("A cancellation deadline is not published.");
 	if (
-		/\b(when|time|start|duration|long|hours?|tonight|availability|available)\b/i.test(
+		/\b(when|times?|schedule|minutes?|starts?|duration|long|hours?|tonight|availability|available)\b/i.test(
 			question,
 		)
 	)
-		answer.push("Exact times and availability are not published.");
+		answer.push(
+			"Simulated schedule. " +
+				slots +
+				" " +
+				lesson +
+				" Live times and seat availability are not published.",
+		);
+	if (/\b(walk|far|distance|metres?|meters?)\b/i.test(question))
+		answer.push(studio.distanceMeters + " m from dinner in the simulation.");
 	if (
 		/\b(materials?|paper|ink|supplies|make|included)\b/i.test(question) &&
 		!/\bparking\b/i.test(question)
@@ -82,7 +91,10 @@ send.onclick = async () => {
 		const quote = await merchantQuote(local, studio.id);
 		if (!exact(quote, studio)) throw Error();
 		const terms =
-			"Oak & Pine · $13.75 · Free cancellation. No reservation or charge.";
+			quote.name +
+			" · $" +
+			(quote.price / 100).toFixed(2) +
+			" · Free cancellation. No reservation or charge.";
 		if (!current) {
 			output.textContent = localAnswer(question, terms);
 			return;
@@ -122,7 +134,7 @@ send.onclick = async () => {
 				const focus = ids.size ? reply.text.trim().toLowerCase() : "";
 				output.textContent =
 					focus === "price"
-						? "Studio session · $13.75 USD."
+						? "Studio session · $" + (quote.price / 100).toFixed(2) + " USD."
 						: focus === "cancellation"
 							? "Free cancellation."
 							: terms;

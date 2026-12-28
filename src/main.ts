@@ -1,3 +1,4 @@
+import { available, closed, nextEvening } from "./hours.ts";
 import { showOffers } from "./offers.ts";
 import { conflictTable, receiptTable } from "./evidence.ts";
 import { comparison, commissionPercent, platformFee } from "./core/ledger.ts";
@@ -160,12 +161,15 @@ function basket(single: boolean) {
 	return (
 		dinner +
 		" and a botanical print workshop" +
-		(studioSelected() ? " at " + studio.name : "")
+		(studioSelected() || namedStudio() ? " at " + studio.name : "")
 	);
 }
 function reset(draft?: Intent) {
 	const single = draft?.single ?? false;
 	const pending = !!requestInput.value && !draft;
+	const defaultTime = nextEvening(
+		nightOut(Math.floor(Date.now() / 1000)).starts,
+	);
 	compare.hidden =
 		!document.getElementById("studioLink") || !!peer || single || pending;
 	compared = false;
@@ -181,7 +185,10 @@ function reset(draft?: Intent) {
 		? localTime(draft.starts)
 		: pending
 			? "Time pending"
-			: "Tonight";
+			: new Date(defaultTime * 1000).toDateString() ===
+					new Date().toDateString()
+				? "Tonight"
+				: "Tomorrow";
 	requestInput.placeholder =
 		"Dinner and " +
 		(category() === "parking" ? "parking" : "a " + category()) +
@@ -331,11 +338,17 @@ function busy(value: boolean) {
 }
 let submitted: ReturnType<typeof values> | undefined;
 let reviewedAt = 0;
+function requestsStudio() {
+	return /\boak\s+(?:&|and)\s+pine\b/i.test(requestInput.value);
+}
+function namedStudio() {
+	return !peer && requestsStudio();
+}
 function parse(at: number, useModel = !!client()) {
 	return interpret(
 		requestInput.value,
 		submitted ?? initial ?? values(),
-		studioSelected() ? "studio" : category(),
+		studioSelected() || namedStudio() ? "studio" : category(),
 		useModel,
 		at,
 	);
@@ -387,7 +400,9 @@ requestInput.oninput = () => {
 	el("intent").textContent =
 		typeof preview === "string"
 			? ""
-			: "Review before signing · " + describe(preview);
+			: "Review before signing · " +
+				describe(preview) +
+				(available(preview.starts) ? "" : " · " + closed);
 };
 function setLimit(id: string, n: number, label: string) {
 	const select = el(id) as HTMLSelectElement;
@@ -414,7 +429,8 @@ function acceptChanges(next: Intent) {
 	if (
 		restored === null ||
 		(prior &&
-			(next.cap > prior.cap ||
+			((restored?.named && !requestsStudio() && !studioSelected()) ||
+				next.cap > prior.cap ||
 				next.maxDistanceMeters > prior.maxDistanceMeters ||
 				(prior.cancellation === "free" && next.cancellation !== "free") ||
 				prior.single !== next.single ||
@@ -430,7 +446,7 @@ if (visit)
 	visit.onclick = (event) => {
 		const limits = values();
 		const at = Math.floor(Date.now() / 1000);
-		const starts = signed?.plan.starts ?? nightOut(at).starts;
+		const starts = signed?.plan.starts ?? nextEvening(nightOut(at).starts);
 		const plan = requestInput.value
 			? typeof preview === "string"
 				? undefined
@@ -450,7 +466,7 @@ if (visit)
 			trigger.disabled ||
 			(requestInput.value && !plan) ||
 			(peer && !studioSelected()) ||
-			!remember(plan)
+			!remember(plan, requestsStudio())
 		) {
 			event.preventDefault();
 			reply.textContent =
@@ -494,6 +510,16 @@ function submit(useModel: boolean, testPrice = false, search = false) {
 		reply.textContent = draft;
 		return;
 	}
+	if (!available(draft.starts)) {
+		reply.textContent = closed;
+		return;
+	}
+	if (namedStudio() && !search) {
+		reply.textContent = el("studioLink")
+			? "Choose Compare with Oak & Pine to check its published offer. No other workshop will be substituted."
+			: "Choose Oak & Pine in Merchant Builder and connect to check this offer.";
+		return;
+	}
 	if (typeof preview === "string" || !exact(preview, draft)) {
 		requestInput.dispatchEvent(new Event("input"));
 		el("intent").textContent = "Review before signing · " + describe(draft);
@@ -516,7 +542,7 @@ async function checkout(
 	if (trigger.disabled) return;
 	const next = draft ?? {
 		...values(),
-		starts: nightOut(Math.floor(Date.now() / 1000)).starts,
+		starts: nextEvening(nightOut(Math.floor(Date.now() / 1000)).starts),
 		single: false,
 	};
 	if (!acceptChanges(next)) return;
@@ -755,7 +781,7 @@ async function checkout(
 		if (search) {
 			if (peer || next.single || compare.hidden) throw new Declined();
 			progress.textContent = "Checking approved workshop offers…";
-			const result = await compareWorkshops(next);
+			const result = await compareWorkshops(next, namedStudio());
 			showOffers(offers, result);
 			if (!result.best) throw new Declined();
 			snapshot = result.catalog;

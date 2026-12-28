@@ -1,3 +1,4 @@
+import { slots, lesson } from "../src/hours.ts";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -19,10 +20,20 @@ export async function storefront(folder, home) {
 		category: studio.category,
 		price: (studio.price / 100).toFixed(2),
 		cancellation: studio.cancellation,
+		distance: String(studio.distanceMeters),
 	});
 	const quote = await merchantQuote(async (file) => JSON.parse(files[file]));
 	files._headers += storeHeaders;
 	files["index.html"] = (await read("merchant/index.html"))
+		.replace(
+			"{{schedule}}",
+			"Simulated · " +
+				quote.distanceMeters +
+				" m walk. " +
+				slots +
+				" " +
+				lesson,
+		)
 		.replace("{{checkout}}", home + "/?merchant=" + quote.id)
 		.replace("{{price}}", (quote.price / 100).toFixed(2));
 	files["style.css"] = await read("merchant/style.css");

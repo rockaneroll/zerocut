@@ -5,7 +5,7 @@ const key = "zerocut:workshop-draft";
 const now = () => Math.floor(Date.now() / 1000);
 
 // Retain only unsigned, normalized constraints for one same-tab visit.
-export function remember(plan?: Intent) {
+export function remember(plan?: Intent, named = false) {
 	try {
 		sessionStorage.removeItem(key);
 		if (plan) {
@@ -14,6 +14,7 @@ export function remember(plan?: Intent) {
 				key,
 				JSON.stringify({
 					saved: now(),
+					named,
 					plan: { cap, cancellation, maxDistanceMeters, starts, single },
 				}),
 			);
@@ -27,9 +28,11 @@ export function readDraft() {
 	try {
 		const raw = sessionStorage.getItem(key);
 		if (raw === null) return;
-		const { saved, plan } = JSON.parse(raw);
+		const { saved, plan, named } = JSON.parse(raw);
 		const at = now();
 		if (
+			typeof named !== "boolean" ||
+			(named && plan.single) ||
 			!Number.isSafeInteger(saved) ||
 			saved > at ||
 			at - saved > 1800 ||
@@ -45,7 +48,7 @@ export function readDraft() {
 				: "tomorrow";
 		const text =
 			(plan.single ? "Dinner only" : "Dinner and a workshop") +
-			" " +
+			(named ? " at Oak & Pine " : " ") +
 			day +
 			" at " +
 			(time.getHours() % 12 || 12) +
@@ -63,11 +66,12 @@ export function readDraft() {
 		const draft = interpret(
 			text,
 			{ cap: 0, cancellation: "free", maxDistanceMeters: 0 },
-			"workshop",
+			named ? "studio" : "workshop",
 			false,
 			at,
 		);
-		if (typeof draft !== "string" && exact(draft, plan)) return { draft, text };
+		if (typeof draft !== "string" && exact(draft, plan))
+			return { draft, text, named };
 	} catch {
 		/* Invalid or inaccessible drafts never grant permission. */
 	}

@@ -1,3 +1,4 @@
+import { available, closed, nextEvening } from "./hours.ts";
 import {
 	nightOut,
 	diff,
@@ -59,7 +60,8 @@ export async function authorize(
 	const s = await session();
 	const now = Math.floor(Date.now() / 1000);
 	const schedule = nightOut(now);
-	const starts = draft?.starts ?? schedule.starts;
+	const starts = draft?.starts ?? nextEvening(schedule.starts);
+	if (!available(starts)) throw Error(closed);
 	const plan = {
 		...schedule,
 		starts,
@@ -207,7 +209,8 @@ function quoteTerms(
 		validUntil: now + 60,
 	};
 }
-export async function compareWorkshops(draft: Intent) {
+export async function compareWorkshops(draft: Intent, named = false) {
+	if (!available(draft.starts)) throw Error(closed);
 	const address = await approvedMerchant();
 	if (address.name !== studio.id) throw new Declined();
 	const [catalog, published] = await Promise.all([
@@ -224,12 +227,16 @@ export async function compareWorkshops(draft: Intent) {
 		cancellation: draft.cancellation,
 		maxDistanceMeters: draft.maxDistanceMeters,
 	};
-	const rows = [
-		catalog.first,
-		catalog.standard,
-		...(draft.cancellation === "optional" ? [catalog.prepaid] : []),
-		published,
-	].map((node) => {
+	const rows = (
+		named
+			? [published]
+			: [
+					catalog.first,
+					catalog.standard,
+					...(draft.cancellation === "optional" ? [catalog.prepaid] : []),
+					published,
+				]
+	).map((node) => {
 		const terms = quoteTerms(plan, catalog.dinner, node, now);
 		return { node, terms, issues: diff(plan, terms, now) };
 	});
