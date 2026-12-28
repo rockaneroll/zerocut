@@ -16,8 +16,15 @@ export function nightOut(now: number) {
 		maxDistanceMeters: 500,
 	};
 }
-export type Plan = ReturnType<typeof nightOut>;
-export type Terms = Omit<Plan, "cap" | "maxDistanceMeters"> & {
+type Selection = {
+	id: string;
+	category: string;
+	price: number;
+	cancellation: string;
+	distanceMeters: number;
+};
+export type Plan = ReturnType<typeof nightOut> & { selection?: Selection };
+export type Terms = Omit<Plan, "cap" | "maxDistanceMeters" | "selection"> & {
 	dinner: number;
 	parking?: number;
 	service?: number;
@@ -39,7 +46,22 @@ const shape = (obj: object, fields: string) =>
 export function validPlan(p: Plan, now: number) {
 	return (
 		p &&
-		shape(p, "cancellation cap currency ends items maxDistanceMeters starts") &&
+		shape(
+			p,
+			"cancellation cap currency ends items maxDistanceMeters" +
+				(p.selection ? " selection" : "") +
+				" starts",
+		) &&
+		(!p.selection ||
+			(shape(p.selection, "cancellation category distanceMeters id price") &&
+				id(p.selection.id) &&
+				integer(p.selection.price) &&
+				p.selection.price > 0 &&
+				["free", "none"].includes(p.selection.cancellation) &&
+				integer(p.selection.distanceMeters) &&
+				(p.selection.category === "restaurant" ||
+					(p.selection.category === p.items[1] &&
+						p.selection.distanceMeters > 0)))) &&
 		integer(p.cap) &&
 		p.cap > 0 &&
 		integer(p.starts) &&
@@ -139,6 +161,17 @@ export function diff(p: Plan, t: Terms, now: number): Violation[] {
 				observed: "Invalid quote",
 			},
 		];
+	const chosen = p.selection;
+	if (chosen) {
+		const meal = chosen.category === "restaurant";
+		check("MERCHANT", chosen.id, meal ? t.restaurant : t.node);
+		check("ITEM_PRICE", chosen.price, meal ? t.dinner : second);
+		if (!meal || single) {
+			check("WALK", chosen.distanceMeters, t.distanceMeters);
+			if (p.cancellation !== "free")
+				check("CANCELLATION", chosen.cancellation, t.cancellation);
+		}
+	}
 	check("CURRENCY", p.currency, t.currency);
 	check("ITEMS", p.items, t.items);
 	if (p.cancellation === "free" || !["free", "none"].includes(t.cancellation))

@@ -12,6 +12,7 @@ export type Details = {
 	category: string;
 	price: string;
 	cancellation: string;
+	distance?: string;
 };
 const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
 function snippet(name: string, description: string, merchant: unknown) {
@@ -59,13 +60,16 @@ export function kit(input: Details): Record<string, string> {
 	const filename = id + ".network.json";
 	const description =
 		"Quote " + category + " pricing and cancellation terms for " + name + ".";
+	const distance = input.distance ?? "180";
+	if (!/^[1-9]\d{0,5}$/.test(distance) || Number(distance) > 100000)
+		throw Error("Enter a simulated walk of 1 to 100,000 whole meters.");
 	const merchant = {
 		name,
 		category,
 		price,
 		fee: 0,
 		cancellation,
-		distanceMeters: 0,
+		distanceMeters: category === "restaurant" ? 0 : Number(distance),
 	};
 	const manifest = validateManifest({
 		brand: name,

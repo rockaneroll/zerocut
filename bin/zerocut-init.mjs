@@ -5,13 +5,14 @@ import { join } from "node:path";
 import { kit } from "../dist/builder.js";
 
 const usage =
-	'zerocut-init --name "Oak & Pine" --type restaurant|service|parking --price 18.50 --out node [--cancellation free|none]';
+	'zerocut-init --name "Oak & Pine" --type restaurant|service|parking --price 18.50 --out node [--cancellation free|none] [--distance meters]';
 async function main() {
 	const { values: v } = parseArgs({
 		options: {
 			name: { type: "string" },
 			type: { type: "string" },
 			price: { type: "string" },
+			distance: { type: "string", default: "180" },
 			out: { type: "string" },
 			cancellation: { type: "string", default: "free" },
 			help: { type: "boolean" },
@@ -27,6 +28,7 @@ async function main() {
 		name: v.name,
 		category: v.type,
 		price: v.price,
+		distance: v.distance,
 		cancellation: v.cancellation,
 	});
 	await writeKit(v.out, files);

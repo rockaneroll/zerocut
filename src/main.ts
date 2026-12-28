@@ -15,7 +15,9 @@ import { configure } from "./model.ts";
 
 import { studio } from "./peer.ts";
 import { exact, type Listing } from "./discovery.ts";
+import { QuoteConflict } from "./refresh.ts";
 let peer: Listing | undefined;
+let peerAddress: string | undefined;
 const localTime = (unix: number) =>
 	new Date(unix * 1000).toLocaleString("en-US", {
 		month: "short",
@@ -157,8 +159,8 @@ function mandateReport(m: Authorization["mandate"]) {
 	const plan = m.claims.constraints[0];
 	report(
 		"identity",
-		m.claims.kya.score + " / 100",
-		"Simulated local identity bound to a temporary public key.",
+		m.claims.kya.score + " · Sample",
+		"Sample score, not a credit rating. The browser verified the local mandate signature and its temporary public key binding. No external identity was checked.",
 		{ ...m.claims.kya, ...m.claims.cnf },
 	);
 	report(
@@ -218,7 +220,8 @@ async function update(sign: boolean) {
 					false;
 	}
 }
-merchantBuilder((next) => {
+merchantBuilder((next, address) => {
+	peerAddress = address;
 	peer = next;
 	el("selected").hidden = !peer;
 	el("selection").textContent = peer
@@ -229,9 +232,10 @@ merchantBuilder((next) => {
 		(category() === "parking" ? "parking" : "a " + category()) +
 		" under $55";
 	if (requestInput.value) requestInput.dispatchEvent(new Event("input"));
-	else void update(true);
+	else void update(!peerAddress);
 });
-for (const control of controls) control.onchange = () => void update(true);
+for (const control of controls)
+	control.onchange = () => void update(!peerAddress);
 reset();
 try {
 	const response = await fetch("./status.json", {
@@ -570,7 +574,8 @@ async function checkout(text?: string, draft?: Intent, useModel = false) {
 			await new Promise((r) => setTimeout(r, e.kind === "blocked" ? 900 : 330));
 	};
 	try {
-		const auth = prepared ?? (await authorize(values(), peer, draft));
+		const auth =
+			prepared ?? (await authorize(values(), peer, draft, peerAddress));
 		if (!text) await run(event, peer, auth);
 		else {
 			reply.textContent = await concierge(
@@ -588,7 +593,8 @@ async function checkout(text?: string, draft?: Intent, useModel = false) {
 			}
 		}
 	} catch (error) {
-		const declined = error instanceof Declined;
+		const declined =
+			error instanceof Declined || error instanceof QuoteConflict;
 		if (text) reply.textContent = "Local simulation · No booking confirmed.";
 		demo.dataset.step = declined ? "declined" : "error";
 		progress.hidden = true;
@@ -599,6 +605,25 @@ async function checkout(text?: string, draft?: Intent, useModel = false) {
 		status.textContent = "No booking confirmed";
 		el("phase").textContent = "Unconfirmed";
 		el("live").textContent = "Stopped";
+		if (error instanceof QuoteConflict) {
+			const summary =
+				"Quote changed or unavailable. $0.00 charged. Review the offer again.";
+			el("problem").textContent = summary;
+			el("stamp").hidden = el("record").hidden = false;
+			el("stampReason").textContent = "QUOTE";
+			el("rejected").textContent = peer?.name ?? merchant;
+			el("route").textContent = "Stopped before payment";
+			el("breakdown").textContent = error.issues
+				.map((v) => v.rule.replaceAll("_", " ").toLowerCase())
+				.join(" · ");
+			report(
+				"conflict",
+				"Blocked",
+				summary,
+				{ decision: "DECLINE", violations: error.issues, offers: refusals },
+				conflictTable(error.issues),
+			);
+		}
 	} finally {
 		buttonLabel.textContent = text ? "Review locally" : "Run again";
 		busy(false);

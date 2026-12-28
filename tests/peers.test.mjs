@@ -158,7 +158,13 @@ test("a CLI merchant on a second origin wins the reroute and both receipts verif
 	);
 	assert.deepEqual(
 		visits.map((v) => v.path),
-		["/agent-manifest.json", "/shop_pine.network.json", "/pricing.json"],
+		Array(3)
+			.fill([
+				"/agent-manifest.json",
+				"/shop_pine.network.json",
+				"/pricing.json",
+			])
+			.flat(),
 	);
 	for (const v of visits)
 		for (const name of ["authorization", "cookie", "referer", "x-api-key"])

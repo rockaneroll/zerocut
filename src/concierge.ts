@@ -27,9 +27,12 @@ function approve({ bill, terms, id }: Proposal) {
 			id.slice(0, 8) +
 			" · No real charges.",
 	].join("\n");
+	const change = document.getElementById("change") as HTMLSelectElement;
+	change.value = "";
 	dialog.returnValue = "";
-	return new Promise<boolean>((resolve) => {
-		dialog.onclose = () => resolve(dialog.returnValue === "approve");
+	return new Promise<string | undefined>((resolve) => {
+		dialog.onclose = () =>
+			resolve(dialog.returnValue === "approve" ? change.value : undefined);
 		dialog.showModal();
 	});
 }
@@ -62,11 +65,12 @@ export async function concierge(
 	let decision: "cancelled" | "verified" | undefined;
 	async function propose() {
 		const selected = await review();
-		if (!(await approve(selected))) {
+		const change = await approve(selected);
+		if (change === undefined) {
 			decision = "cancelled";
 			return { ok: false, cancelled: true };
 		}
-		const result = await selected.commit();
+		const result = await selected.commit(change);
 		decision = "verified";
 		return { ok: true, total: result.total, verified: true };
 	}

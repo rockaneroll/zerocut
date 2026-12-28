@@ -74,6 +74,7 @@
 <label>Business type<select id="category"><option value="restaurant">Restaurant</option><option value="service">Local service</option><option value="parking">Parking lot</option></select></label>
 <label>Price in USD<input id="price" inputmode="decimal" placeholder="e.g. 18.50"></label>
 <label>Cancellation<select id="cancellation"><option value="free">Free cancellation</option><option value="none">Non-refundable</option></select></label>
+<label id="walkField" hidden>Simulated walk from dinner (m)<input id="walk" inputmode="numeric" value="180"></label>
 <button id="useKit" class="primary" aria-describedby="kitHint" disabled>Use in checkout</button>
 <p id="kitHint" role="status"></p>
 <p>Choose a file to preview it. Download all six into one folder and load <code>webmcp.js</code> from the page. Pricing is simulated.</p>
@@ -102,6 +103,8 @@
 <dialog id="approval" aria-labelledby="approvalTitle">
 <h2 id="approvalTitle">Confirm simulated booking?</h2>
 <p id="proposal"></p>
+<label>Test a change at confirmation
+<select id="change"><option value="">Keep quoted terms</option><option value="price">Price rises $1</option><option value="policy">Cancellation changes</option><option value="fee">New $2 fee</option><option value="expiry">Quote expires</option><option value="merchant">Merchant switches</option></select></label>
 <form method="dialog" class="dialogActions"><button class="outline" id="declineBooking" value="cancel" autofocus>Cancel</button>
 <button class="dark" id="confirmBooking" value="approve">Confirm booking</button></form>
 </dialog>

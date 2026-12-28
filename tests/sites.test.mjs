@@ -104,8 +104,8 @@ for (const width of [390, 768, 1280])
 					return r.abort();
 				}
 				if (u.origin === shop && req.resourceType() === "fetch") {
-					seen.push(u.pathname);
-					const headers = req.headers();
+					seen.push(u.pathname + u.search);
+					const headers = await req.allHeaders();
 					for (const name of [
 						"cookie",
 						"authorization",
@@ -146,7 +146,16 @@ for (const width of [390, 768, 1280])
 			await p.waitForSelector("#receipt:enabled");
 			assert.match(await p.innerText("#direct"), /\$51.75/);
 			assert.ok(await p.isVisible("#stamp"));
-			assert.equal(seen.length, 3);
+			assert.deepEqual(
+				seen,
+				Array(3)
+					.fill([
+						"/agent-manifest.json",
+						"/shop_oak_pine.network.json",
+						"/pricing.json",
+					])
+					.flat(),
+			);
 			await p.click("#removePeer");
 			await p.waitForSelector("#run:enabled");
 			await p.goto(home + "/?merchant=unapproved");
@@ -158,7 +167,16 @@ for (const width of [390, 768, 1280])
 			await p.fill("#peerURL", "https://other.example/shop_oak_pine");
 			await p.click("#connect");
 			await p.waitForSelector("#peerError:visible");
-			assert.equal(seen.length, 3);
+			assert.deepEqual(
+				seen,
+				Array(3)
+					.fill([
+						"/agent-manifest.json",
+						"/shop_oak_pine.network.json",
+						"/pricing.json",
+					])
+					.flat(),
+			);
 			assert.deepEqual(errors, []);
 		},
 	);

@@ -4,7 +4,7 @@ A single browser tab hosts DoWhat, the merchant simulations and the KarPak settl
 
 ## Who can propose a booking?
 
-With no key, **Send** runs a labeled local simulation. The [concierge](../src/concierge.ts) shows the basket and constraints before signing. Dinner alone binds a single item and uses only the restaurant quote. A second item, different start or fee fails verification. Unrecognized shopping terms stop for clarification. It asks the visitor to confirm the proposed booking. The separate **Run demo** button starts a complete deterministic simulation in one click.
+With no key, **Send** runs a labeled local simulation. The [concierge](../src/concierge.ts) shows the basket and constraints before signing. Dinner alone binds a single item and uses only the restaurant quote. A second item, different start or fee fails verification. Unrecognized shopping terms stop for clarification. It asks the visitor to confirm the proposed booking. With an empty request, **Run demo** starts a deterministic simulation in one click. While editing a request, **Review locally** uses that draft and asks for confirmation without contacting a model.
 
 With a key, the browser sends the request, published [network instructions](../public/dowhat.network.json), signed limits and tool definitions to the selected router. The model can hand off to the planner and call three site actions. `read_offers` returns the current quotes. `evaluate_offers` returns a checked basket and conflicts. `propose_booking` runs the same checks before opening the confirmation dialog. The router receives the results of its calls. A completed model response is a suggestion. Only the local verifier can issue the receipt.
 
@@ -16,11 +16,11 @@ The loop allows eight steps, with a ten-second timeout per router request. Inval
 
 For an imported merchant, the [peer loader](../src/peer.ts) checks the origin allowlist and the full network URL in [links.json](../public/links.json) before fetching anything from the peer. It requests the manifest, the referenced network and pricing with CORS, without credentials, redirects or a referrer. Each document must return HTTP 200 and UTF-8 JSON within 2.5 seconds and 32 KiB. The network ID, business identity and price must agree. No peer script runs in the concierge.
 
-The user can also supply a newly built kit in memory. Both paths produce a validated quote snapshot. Reconnect to fetch new terms. [Peer calls and hosting](peers.md) covers the network boundary.
+The user can also supply a newly built kit in memory. Both paths produce a validated quote snapshot. For a connected merchant the browser reads the three documents again before signing and immediately before settlement. Missing data or a changed listing stops the transaction. A locally generated kit stays in memory. [Peer calls and hosting](peers.md) covers the network boundary.
 
 ## 2. Sign the mandate
 
-[DoWhat](../src/runtime.ts) asks WebCrypto for temporary P-256 keys. The holder signs a local AP2 open checkout mandate with ES256. It binds the delegated public key, a unique ID, expiry, a simulated KYA score of 98 and a three-hour plan. Money uses integer USD cents. The plan locks the ordered items, strict spending cap, walking limit and cancellation policy.
+[DoWhat](../src/runtime.ts) asks WebCrypto for temporary P-256 keys. The holder signs a local AP2 open checkout mandate with ES256. It binds the delegated public key, a unique ID, expiry, a simulated KYA score of 98 and a three-hour plan. Money uses integer USD cents. The plan locks the ordered items, strict spending cap, walking limit and cancellation policy. An included merchant selection also binds its ID, category, price, cancellation terms and simulated distance. The KYA score is a fixed example. The signature and key binding are checked in the browser.
 
 A control change replaces the previous signature and clears earlier results. The browser verifies the mandate before use and refreshes it near expiry. The default start is 7 PM local time or a later whole minute with at least one minute to authorize.
 

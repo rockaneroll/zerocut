@@ -7,7 +7,9 @@ import {
 	studio,
 } from "./peer.ts";
 import type { Listing } from "./discovery.ts";
-export function merchantBuilder(select: (peer?: Listing) => void) {
+export function merchantBuilder(
+	select: (peer?: Listing, address?: string) => void,
+) {
 	const get = (id: string) => document.getElementById(id) as HTMLInputElement;
 	const builder = get("builder"),
 		demo = get("demo"),
@@ -41,6 +43,7 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 		category = get("category"),
 		price = get("price"),
 		cancellation = get("cancellation"),
+		walk = get("walk"),
 		files = get("files"),
 		label = get("validity"),
 		preview = get("preview"),
@@ -54,14 +57,14 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 	const use = get("useKit"),
 		connect = get("connect"),
 		error = get("peerError");
-	const attach = async (load: () => Promise<Listing>) => {
+	const attach = async (load: () => Promise<Listing>, address?: string) => {
 		demoTab.disabled = connect.disabled = use.disabled = true;
 		error.hidden = true;
 		const guidance = hint.textContent;
 		hint.textContent = "Checking the selected merchant…";
 		try {
 			const peer = await load();
-			select(peer);
+			select(peer, address);
 			show(false);
 			window.scrollTo(0, 0);
 		} catch (reason) {
@@ -112,10 +115,14 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 	const nameHint = new URLSearchParams(location.search).get("merchant");
 	if (nameHint && /^shop_[a-z0-9_]+$/.test(nameHint))
 		void prepareAddress(nameHint);
-	connect.onclick = () => attach(() => loadPeer(get("peerURL").value.trim()));
+	connect.onclick = () => {
+		const address = get("peerURL").value.trim();
+		return attach(() => loadPeer(address), address);
+	};
 	get("removePeer").onclick = () => select();
 
 	function refresh() {
+		get("walkField").hidden = category.value === "restaurant";
 		files.replaceChildren();
 		use.disabled = true;
 		status(
@@ -135,6 +142,7 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 				category: category.value,
 				price: price.value,
 				cancellation: cancellation.value,
+				distance: category.value === "restaurant" ? "180" : walk.value,
 			});
 			use.disabled = connect.disabled;
 			use.onclick = () =>
@@ -176,7 +184,7 @@ export function merchantBuilder(select: (peer?: Listing) => void) {
 			status("Invalid input", preview.textContent);
 		}
 	}
-	for (const control of [name, category, price, cancellation])
+	for (const control of [name, category, price, cancellation, walk])
 		control.oninput = refresh;
 	refresh();
 }
