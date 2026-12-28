@@ -678,6 +678,7 @@ async function checkout(
 				el("experiments").hidden = false;
 				const rate = el("rate") as HTMLSelectElement;
 				const fee = el("buyerFee") as HTMLSelectElement;
+				const volume = el("volume") as HTMLInputElement;
 				function updateComparison() {
 					const priced = {
 						...bill,
@@ -696,6 +697,27 @@ async function checkout(
 					);
 					const saved = money(priced.legacy.total - priced.direct.total);
 					const kept = money(priced.direct.net - priced.legacy.net);
+					const count = Number(volume.value);
+					el("monthly").textContent =
+						/^\d{1,6}$/.test(volume.value) && count <= 100000
+							? money(priced.subtotal) +
+								" × " +
+								priced.legacy.rate +
+								((priced.subtotal * priced.legacy.rate) % 100
+									? "% ≈ "
+									: "% = ") +
+								kept +
+								" per order. " +
+								count +
+								(count === 1 ? " order × " : " orders × ") +
+								kept +
+								" = " +
+								((priced.legacy.commission * count) / 100).toLocaleString(
+									"en-US",
+									{ style: "currency", currency: "USD" },
+								) +
+								" per month."
+							: "Enter a whole number of orders from 0 to 100,000.";
 					const totals = benefit.querySelectorAll("b");
 					required(totals[0]).textContent = saved;
 					required(totals[1]).textContent = kept;
@@ -715,8 +737,9 @@ async function checkout(
 							"% commission.",
 					);
 				}
-				rate.onchange = fee.onchange = updateComparison;
+				volume.oninput = rate.onchange = fee.onchange = updateComparison;
 				el("defaultFees").onclick = () => {
+					volume.value = volume.defaultValue;
 					rate.value = String(commissionPercent);
 					fee.value = String(platformFee);
 					updateComparison();

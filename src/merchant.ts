@@ -7,7 +7,7 @@ import {
 	merchantQuote,
 	studio,
 } from "./peer.ts";
-import type { Listing } from "./discovery.ts";
+import { exact, type Listing } from "./discovery.ts";
 export function merchantBuilder(
 	select: (peer?: Listing, address?: string) => void,
 	newPlan = false,
@@ -175,7 +175,42 @@ export function merchantBuilder(
 			picker.disabled = false;
 		}
 	};
+
+	const check = get("checkListing"),
+		audit = get("listingResult");
+	let revision = 0;
+	get("studioSample").onclick = () => {
+		name.value = studio.name;
+		price.value = (studio.price / 100).toFixed(2);
+		category.value = studio.category;
+		cancellation.value = studio.cancellation;
+		walk.value = String(studio.distanceMeters);
+		refresh();
+	};
+	async function checkOffer(files: Record<string, string>) {
+		const draft = await merchantQuote(async (file) =>
+			JSON.parse(files[file] ?? ""),
+		);
+		const approved = await approvedMerchant();
+		if (approved.name !== draft.id)
+			return "Not listed here. Ask the checkout operator to approve the network URL.";
+		if (new URL(approved.merchant).protocol !== "https:")
+			return "Local preview only. Check the published HTTPS site for public discovery.";
+		const offer = await loadPeer(approved.merchant, true);
+		if (!exact(offer, draft))
+			return "HTTPS and CORS verified. The published terms are different from your form.";
+		return (
+			"HTTPS and wildcard CORS verified for all three files. Discoverable here · " +
+			offer.name +
+			" matches your form."
+		);
+	}
 	function refresh() {
+		revision++;
+		check.disabled = true;
+		check.onclick = null;
+		audit.textContent = "";
+
 		sample.hidden = download.disabled = true;
 		download.onclick = null;
 		get("walkField").hidden = category.value === "restaurant";
@@ -201,6 +236,24 @@ export function merchantBuilder(
 				distance: category.value === "restaurant" ? "180" : walk.value,
 			});
 			const output = shop.base;
+			check.disabled = false;
+			check.onclick = async () => {
+				const current = revision;
+				check.disabled = true;
+				audit.textContent = "Checking the published offer…";
+				try {
+					const message = await checkOffer(output);
+					if (current === revision) audit.textContent = message;
+				} catch (e) {
+					if (current === revision)
+						audit.textContent =
+							e instanceof ChangedOffer
+								? "The approved offer changed. Check the published terms."
+								: "Unable to verify public discovery. Check the approved address, JSON files and wildcard CORS headers.";
+				} finally {
+					if (current === revision) check.disabled = false;
+				}
+			};
 			get("shopType").textContent = shop.label + " / Simulated offer";
 			get("shopTitle").textContent = shop.title;
 			get("shopAmount").textContent = shop.price + " USD";

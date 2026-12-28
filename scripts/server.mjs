@@ -19,14 +19,23 @@ export async function serve(
 		.trim()
 		.split("\n");
 	const headers = {};
-	if (route !== "/*" || lines.length !== 4)
-		throw Error("Expected one global header policy");
+	if (route !== "/*") throw Error("Expected one global header policy");
 	for (const line of lines) {
 		const parts = /^ {2}([A-Za-z-]+): (.+)$/.exec(line);
 		if (!parts || Object.hasOwn(headers, parts[1]))
 			throw Error("Invalid static header");
 		headers[parts[1]] = parts[2];
 	}
+	const expose = headers["Access-Control-Expose-Headers"];
+	if (
+		!headers["Content-Security-Policy"] ||
+		headers["Access-Control-Allow-Origin"] !== "*" ||
+		headers["Referrer-Policy"] !== "no-referrer" ||
+		headers["X-Content-Type-Options"] !== "nosniff" ||
+		(expose !== undefined && expose !== "Access-Control-Allow-Origin") ||
+		lines.length !== (expose ? 5 : 4)
+	)
+		throw Error("Invalid static header policy");
 	if (!production) {
 		// The development server supports custom HTTPS routers and ephemeral peer ports.
 		headers["Content-Security-Policy"] =

@@ -1258,13 +1258,13 @@ pre {
 	gap: var(--two);
 	flex-wrap: wrap;
 }
-#assumptions select {
+#volume, #assumptions select {
 	display: block;
 	width: 100%;
 	font: bold var(--body) var(--mono);
 	border-bottom: 1px solid;
 }
-#assumptions select, #experiments button, #assumptions summary {
+#volume, #assumptions select, #experiments button, #assumptions summary {
 	min-height: 2.5rem;
 	line-height: 2.5rem;
 }
@@ -1329,4 +1329,26 @@ pre {
 #offers .match, #offerReview .match {
  color:var(--forest);
  font-weight:700;
+}
+
+#volume {
+ max-width: 8rem;
+ background: var(--slip);
+ padding: 0 var(--one);
+}
+#monthly {
+ display: block;
+ padding: var(--two);
+ border-block: 1px dashed;
+ font: bold var(--body)/1.6 var(--mono);
+ color: var(--forest);
+ overflow-wrap: anywhere;
+}
+#listingResult:not(:empty) {
+ border-left: 2px solid;
+ padding-left: var(--two);
+}
+#install h3 {
+ margin: var(--three) 0 var(--one);
+ font: bold var(--body)/1.35 var(--mono);
 }
