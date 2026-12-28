@@ -38,7 +38,7 @@ test("exact peer origins exclude ambiguous, local and non-TLS destinations", asy
 		"allowlist",
 	);
 });
-async function setup(t) {
+async function setup(t, studio = false) {
 	const origin = await serve(t);
 	const root = await mkdtemp(join(tmpdir(), "shop-"));
 	t.after(() => rm(root, { recursive: true, force: true }));
@@ -50,7 +50,7 @@ async function setup(t) {
 			"--out",
 			folder,
 			"--name",
-			"Pine",
+			studio ? "Oak & Pine" : "Pine",
 			"--type",
 			"service",
 			"--price",
@@ -92,7 +92,7 @@ async function setup(t) {
 		server.closeAllConnections();
 	});
 	const peer = "http://127.0.0.1:" + server.address().port;
-	const target = peer + "/shop_pine";
+	const target = peer + (studio ? "/shop_oak_pine" : "/shop_pine");
 	const browser = await chromium.launch();
 	t.after(() => browser.close());
 	const page = await browser.newPage({ reducedMotion: "reduce" });
@@ -118,58 +118,76 @@ async function setup(t) {
 		},
 	};
 }
-test("a CLI merchant on a second origin wins the reroute and both receipts verify", async (t) => {
-	const { page: p, peer, visits, target } = await setup(t);
-	await p
-		.context()
-		.addCookies([{ name: "account", value: "private", url: peer }]);
-	await p.click("#builderTab");
-	await p.fill("#peerURL", target);
-	await p.click("#connect");
-	await p.locator("#run:visible").waitFor();
-	await p.click("#run");
-	await p.locator("#receipt:enabled").waitFor();
-	assert.ok((await p.innerText("#direct")).includes("$51.75"));
-	await p.click("#conflict");
-	assert.match(await p.innerText("#detail pre"), /SURGE/);
-	await p.keyboard.press("Escape");
-	await p.click("#receipt");
-	const evidence = JSON.parse(await p.innerText("#detail pre"));
-	assert.equal(evidence.receipts.length, 2);
-	assert.equal(evidence.receipts[1].claims.cents, 5174);
-	assert.match(evidence.receipts[1].claims.resourceUrl, /shop_pine/);
-	assert.equal(
-		await p.evaluate(async (data) => {
-			const { verifyReceipt } = await import("/core/settlement.js");
-			const key = await crypto.subtle.importKey(
-				"jwk",
-				data.publicKey,
-				{ name: "ECDSA", namedCurve: "P-256" },
-				false,
-				["verify"],
+for (const studio of [true, false])
+	test(
+		studio
+			? "a CLI merchant on a second origin wins the reroute and both receipts verify"
+			: "a generic CLI service settles directly and both receipts verify",
+		async (t) => {
+			const { page: p, peer, visits, target } = await setup(t, studio);
+			await p
+				.context()
+				.addCookies([{ name: "account", value: "private", url: peer }]);
+			await p.click("#builderTab");
+			await p.fill("#peerURL", target);
+			await p.click("#connect");
+			await p.locator("#run:visible").waitFor();
+			await p.click("#run");
+			await p.locator("#receipt:enabled").waitFor();
+			assert.ok((await p.innerText("#direct")).includes("$51.75"));
+			await p.click("#conflict");
+			if (studio) assert.match(await p.innerText("#detail pre"), /SURGE/);
+			else {
+				assert.ok(await p.isHidden("#stamp"));
+				assert.deepEqual(JSON.parse(await p.innerText("#detail pre")), {
+					decision: "ACCEPT",
+					violations: [],
+				});
+			}
+			await p.keyboard.press("Escape");
+			await p.click("#receipt");
+			const evidence = JSON.parse(await p.innerText("#detail pre"));
+			assert.equal(evidence.receipts.length, 2);
+			assert.equal(evidence.receipts[1].claims.cents, 5174);
+			assert.equal(
+				evidence.receipts[1].claims.resourceUrl,
+				studio
+					? "https://karpak.example/shop_oak_pine/booking"
+					: "https://karpak.example/shop_pine/booking",
 			);
-			return (
-				await Promise.all(
-					data.receipts.map((r) => verifyReceipt(key, r, r.claims.mandate)),
-				)
-			).every(Boolean);
-		}, evidence),
-		true,
+			assert.equal(
+				await p.evaluate(async (data) => {
+					const { verifyReceipt } = await import("/core/settlement.js");
+					const key = await crypto.subtle.importKey(
+						"jwk",
+						data.publicKey,
+						{ name: "ECDSA", namedCurve: "P-256" },
+						false,
+						["verify"],
+					);
+					return (
+						await Promise.all(
+							data.receipts.map((r) => verifyReceipt(key, r, r.claims.mandate)),
+						)
+					).every(Boolean);
+				}, evidence),
+				true,
+			);
+			assert.deepEqual(
+				visits.map((v) => v.path),
+				Array(3)
+					.fill([
+						"/agent-manifest.json",
+						studio ? "/shop_oak_pine.network.json" : "/shop_pine.network.json",
+						"/pricing.json",
+					])
+					.flat(),
+			);
+			for (const v of visits)
+				for (const name of ["authorization", "cookie", "referer", "x-api-key"])
+					assert.ok(!v.headers[name]);
+		},
 	);
-	assert.deepEqual(
-		visits.map((v) => v.path),
-		Array(3)
-			.fill([
-				"/agent-manifest.json",
-				"/shop_pine.network.json",
-				"/pricing.json",
-			])
-			.flat(),
-	);
-	for (const v of visits)
-		for (const name of ["authorization", "cookie", "referer", "x-api-key"])
-			assert.ok(!v.headers[name]);
-});
 test("permission, CORS, byte limit, timeout, schema, price and redirect errors preserve the previous selection", async (t) => {
 	const { page: p, peer, visits, target, setFault } = await setup(t);
 	await p.click("#builderTab");
